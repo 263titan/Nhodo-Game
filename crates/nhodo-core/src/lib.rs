@@ -1,0 +1,176 @@
+//! Portable domain and simulation foundations for Nhodo.
+//! Rendering, browser APIs and UI concerns deliberately live outside this crate.
+
+use core::ops::{Add, AddAssign, Mul, Sub};
+
+/// Two-dimensional vector in game-world units.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Vec2 { pub x: f32, pub y: f32 }
+
+impl Vec2 {
+    pub const ZERO: Self = Self { x: 0.0, y: 0.0 };
+    pub const fn new(x: f32, y: f32) -> Self { Self { x, y } }
+    pub fn length_squared(self) -> f32 { self.x * self.x + self.y * self.y }
+    pub fn length(self) -> f32 { self.length_squared().sqrt() }
+    pub fn normalized(self) -> Self {
+        let length = self.length();
+        if length > f32::EPSILON { self * (1.0 / length) } else { Self::ZERO }
+    }
+    pub fn dot(self, rhs: Self) -> f32 { self.x * rhs.x + self.y * rhs.y }
+}
+
+impl Add for Vec2 { type Output = Self; fn add(self, rhs: Self) -> Self { Self::new(self.x + rhs.x, self.y + rhs.y) } }
+impl AddAssign for Vec2 { fn add_assign(&mut self, rhs: Self) { self.x += rhs.x; self.y += rhs.y; } }
+impl Sub for Vec2 { type Output = Self; fn sub(self, rhs: Self) -> Self { Self::new(self.x - rhs.x, self.y - rhs.y) } }
+impl Mul<f32> for Vec2 { type Output = Self; fn mul(self, rhs: f32) -> Self { Self::new(self.x * rhs, self.y * rhs) } }
+
+/// Stable identifier for a pebble in the simulation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct StoneId(pub u32);
+
+/// A movable pebble (vana) on the ground plane.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stone { pub id: StoneId, pub position: Vec2, pub velocity: Vec2, pub radius: f32, pub is_active: bool }
+
+impl Stone {
+    pub fn new(id: StoneId, position: Vec2, radius: f32) -> Self {
+        Self { id, position, velocity: Vec2::ZERO, radius: radius.max(0.001), is_active: true }
+    }
+}
+
+/// Simulation tuning in game-world units and seconds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PhysicsConfig { pub fixed_dt: f32, pub linear_damping: f32, pub restitution: f32, pub max_substeps: u32 }
+
+impl Default for PhysicsConfig {
+    fn default() -> Self { Self { fixed_dt: 1.0 / 120.0, linear_damping: 2.8, restitution: 0.42, max_substeps: 16 } }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StepReport { pub steps: u32, pub simulated_seconds: f32, pub dropped_seconds: f32 }
+
+/// Renderer-independent 2D pebble simulation with bounded fixed-step updates.
+#[derive(Debug, Clone)]
+pub struct Simulation { stones: Vec<Stone>, config: PhysicsConfig, accumulator: f32 }
+
+impl Simulation {
+    pub fn new(config: PhysicsConfig) -> Self {
+        let config = PhysicsConfig {
+            fixed_dt: if config.fixed_dt.is_finite() { config.fixed_dt.max(0.001) } else { 1.0 / 120.0 },
+            linear_damping: config.linear_damping.max(0.0),
+            restitution: config.restitution.clamp(0.0, 1.0),
+            max_substeps: config.max_substeps.max(1),
+        };
+        Self { stones: Vec::new(), config, accumulator: 0.0 }
+    }
+
+    pub fn stones(&self) -> &[Stone] { &self.stones }
+    pub fn add_stone(&mut self, stone: Stone) { self.stones.push(stone); }
+
+    /// Applies a swipe-derived velocity impulse to an active stone.
+    pub fn apply_impulse(&mut self, id: StoneId, impulse: Vec2) -> bool {
+        if let Some(stone) = self.stones.iter_mut().find(|s| s.id == id && s.is_active) {
+            stone.velocity += impulse;
+            true
+        } else { false }
+    }
+
+    /// Advances elapsed time at a fixed rate; excess catch-up time is reported.
+    pub fn advance(&mut self, elapsed_seconds: f32) -> StepReport {
+        let elapsed = if elapsed_seconds.is_finite() { elapsed_seconds.max(0.0) } else { 0.0 };
+        self.accumulator += elapsed;
+        let mut steps = 0;
+        while self.accumulator >= self.config.fixed_dt && steps < self.config.max_substeps {
+            self.fixed_update(self.config.fixed_dt);
+            self.accumulator -= self.config.fixed_dt;
+            steps += 1;
+        }
+        let mut dropped_seconds = 0.0;
+        if self.accumulator >= self.config.fixed_dt {
+            let retained = self.accumulator % self.config.fixed_dt;
+            dropped_seconds = self.accumulator - retained;
+            self.accumulator = retained;
+        }
+        StepReport { steps, simulated_seconds: steps as f32 * self.config.fixed_dt, dropped_seconds }
+    }
+
+    fn fixed_update(&mut self, dt: f32) {
+        let damping = (-self.config.linear_damping * dt).exp();
+        for stone in &mut self.stones {
+            if stone.is_active {
+                stone.position += stone.velocity * dt;
+                stone.velocity = stone.velocity * damping;
+                if stone.velocity.length_squared() < 1.0e-6 { stone.velocity = Vec2::ZERO; }
+            }
+        }
+        self.solve_collisions();
+    }
+
+    fn solve_collisions(&mut self) {
+        for i in 0..self.stones.len() {
+            for j in (i + 1)..self.stones.len() {
+                let (left, right) = self.stones.split_at_mut(j);
+                let a = &mut left[i];
+                let b = &mut right[0];
+                if !a.is_active || !b.is_active { continue; }
+                let delta = b.position - a.position;
+                let min_distance = a.radius + b.radius;
+                let distance_sq = delta.length_squared();
+                if distance_sq >= min_distance * min_distance { continue; }
+                let distance = distance_sq.sqrt();
+                let normal = if distance > f32::EPSILON { delta * (1.0 / distance) } else { Vec2::new(1.0, 0.0) };
+                let correction = normal * ((min_distance - distance) * 0.5);
+                a.position = a.position - correction;
+                b.position += correction;
+                let closing_speed = (b.velocity - a.velocity).dot(normal);
+                if closing_speed < 0.0 {
+                    let impulse = normal * (-(1.0 + self.config.restitution) * closing_speed * 0.5);
+                    a.velocity = a.velocity - impulse;
+                    b.velocity += impulse;
+                }
+            }
+        }
+    }
+}
+
+impl Default for Simulation { fn default() -> Self { Self::new(PhysicsConfig::default()) } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_vector_normalization_is_safe() { assert_eq!(Vec2::ZERO.normalized(), Vec2::ZERO); }
+
+    #[test]
+    fn sixty_hz_frame_advances_two_120_hz_ticks() {
+        let mut sim = Simulation::default();
+        assert_eq!(sim.advance(1.0 / 60.0).steps, 2);
+    }
+
+    #[test]
+    fn swipe_impulse_moves_stone() {
+        let mut sim = Simulation::default();
+        let id = StoneId(1);
+        sim.add_stone(Stone::new(id, Vec2::ZERO, 0.1));
+        assert!(sim.apply_impulse(id, Vec2::new(1.0, 0.0)));
+        sim.advance(1.0 / 30.0);
+        assert!(sim.stones()[0].position.x > 0.0);
+    }
+
+    #[test]
+    fn overlapping_stones_are_separated() {
+        let mut sim = Simulation::default();
+        sim.add_stone(Stone::new(StoneId(1), Vec2::ZERO, 0.5));
+        sim.add_stone(Stone::new(StoneId(2), Vec2::new(0.5, 0.0), 0.5));
+        sim.advance(1.0 / 120.0);
+        let distance = (sim.stones()[1].position - sim.stones()[0].position).length();
+        assert!(distance >= 0.999);
+    }
+
+    #[test]
+    fn nan_elapsed_time_is_ignored() {
+        let mut sim = Simulation::default();
+        assert_eq!(sim.advance(f32::NAN).steps, 0);
+    }
+}

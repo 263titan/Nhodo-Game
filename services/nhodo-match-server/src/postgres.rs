@@ -4,8 +4,8 @@
 //! The in-memory MatchAuthority is reconstructed from the append-only ledger;
 //! PostgreSQL, not a process-local cache, is the source of truth.
 use nhodo_core::{
-    AuthoritativeCommand, AuthoritativeUpdate, GameSession, MatchAuthority,
-    Player, PlayerId, ReplayEnvelope, RulesProfile, REPLAY_FORMAT_VERSION,
+    AuthoritativeCommand, AuthoritativeUpdate, GameSession, MatchAuthority, Player, PlayerId,
+    REPLAY_FORMAT_VERSION, ReplayEnvelope, RulesProfile,
 };
 use serde_json::Value;
 use sqlx::{PgPool, Row, types::Json};
@@ -44,8 +44,8 @@ impl PgMatchRepository {
     ) -> Result<(), RepositoryError> {
         let session = GameSession::new(rules.clone(), players.clone())
             .map_err(|_| RepositoryError::InvalidData)?;
-        let snapshot = serde_json::to_value(session.snapshot())
-            .map_err(|_| RepositoryError::InvalidData)?;
+        let snapshot =
+            serde_json::to_value(session.snapshot()).map_err(|_| RepositoryError::InvalidData)?;
         let mut tx = self.pool.begin().await?;
         let insert = sqlx::query(
             "INSERT INTO nhodo_matches              (match_id, replay_format_version, engine_version, rules, players, snapshot, last_sequence)              VALUES ($1, $2, $3, $4, $5, $6, -1)              ON CONFLICT (match_id) DO NOTHING",
@@ -99,7 +99,9 @@ impl PgMatchRepository {
         let players: Value = row.try_get::<Json<Value>, _>("players")?.0;
         let checkpoint: Value = row.try_get::<Json<Value>, _>("snapshot")?.0;
         let last_sequence: i64 = row.try_get("last_sequence")?;
-        if command.sequence != u64::try_from(last_sequence + 1).map_err(|_| RepositoryError::InvalidData)? {
+        if command.sequence
+            != u64::try_from(last_sequence + 1).map_err(|_| RepositoryError::InvalidData)?
+        {
             return Err(RepositoryError::CommandRejected);
         }
 
@@ -116,14 +118,18 @@ impl PgMatchRepository {
                 return Err(RepositoryError::InvalidData);
             }
             let action: Value = action_row.try_get::<Json<Value>, _>("action")?.0;
-            replay_actions.push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
+            replay_actions
+                .push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
         }
 
-        let rules: RulesProfile = serde_json::from_value(rules).map_err(|_| RepositoryError::InvalidData)?;
-        let players: Vec<Player> = serde_json::from_value(players).map_err(|_| RepositoryError::InvalidData)?;
+        let rules: RulesProfile =
+            serde_json::from_value(rules).map_err(|_| RepositoryError::InvalidData)?;
+        let players: Vec<Player> =
+            serde_json::from_value(players).map_err(|_| RepositoryError::InvalidData)?;
         let session = GameSession::replay(rules, players, &replay_actions)
             .map_err(|_| RepositoryError::InvalidData)?;
-        let rebuilt_checkpoint = serde_json::to_value(session.snapshot()).map_err(|_| RepositoryError::InvalidData)?;
+        let rebuilt_checkpoint =
+            serde_json::to_value(session.snapshot()).map_err(|_| RepositoryError::InvalidData)?;
         if rebuilt_checkpoint != checkpoint {
             return Err(RepositoryError::CheckpointMismatch);
         }
@@ -132,9 +138,12 @@ impl PgMatchRepository {
         let update = authority
             .apply(authenticated_player, command.clone())
             .map_err(|_| RepositoryError::CommandRejected)?;
-        let action_json = serde_json::to_value(&command.action).map_err(|_| RepositoryError::InvalidData)?;
-        let events_json = serde_json::to_value(&update.events).map_err(|_| RepositoryError::InvalidData)?;
-        let snapshot_json = serde_json::to_value(&update.snapshot).map_err(|_| RepositoryError::InvalidData)?;
+        let action_json =
+            serde_json::to_value(&command.action).map_err(|_| RepositoryError::InvalidData)?;
+        let events_json =
+            serde_json::to_value(&update.events).map_err(|_| RepositoryError::InvalidData)?;
+        let snapshot_json =
+            serde_json::to_value(&update.snapshot).map_err(|_| RepositoryError::InvalidData)?;
         sqlx::query(
             "INSERT INTO nhodo_match_actions (match_id, sequence, actor_id, expected_stage, action, events)              VALUES ($1, $2, $3, $4, $5, $6)",
         )
@@ -177,10 +186,12 @@ impl PgMatchRepository {
         if engine_version != nhodo_core::ENGINE_VERSION {
             return Err(RepositoryError::InvalidData);
         }
-        let rules: RulesProfile = serde_json::from_value(row.try_get::<Json<Value>, _>("rules")?.0)
-            .map_err(|_| RepositoryError::InvalidData)?;
-        let players: Vec<Player> = serde_json::from_value(row.try_get::<Json<Value>, _>("players")?.0)
-            .map_err(|_| RepositoryError::InvalidData)?;
+        let rules: RulesProfile =
+            serde_json::from_value(row.try_get::<Json<Value>, _>("rules")?.0)
+                .map_err(|_| RepositoryError::InvalidData)?;
+        let players: Vec<Player> =
+            serde_json::from_value(row.try_get::<Json<Value>, _>("players")?.0)
+                .map_err(|_| RepositoryError::InvalidData)?;
         let checkpoint: Value = row.try_get::<Json<Value>, _>("snapshot")?.0;
         let rows = sqlx::query(
             "SELECT sequence, action FROM nhodo_match_actions WHERE match_id = $1 ORDER BY sequence ASC",
@@ -199,8 +210,12 @@ impl PgMatchRepository {
         }
         let replay = ReplayEnvelope::new(rules, players, replay_actions)
             .map_err(|_| RepositoryError::InvalidData)?;
-        let session = replay.verify_and_replay().map_err(|_| RepositoryError::InvalidData)?;
-        if serde_json::to_value(session.snapshot()).map_err(|_| RepositoryError::InvalidData)? != checkpoint {
+        let session = replay
+            .verify_and_replay()
+            .map_err(|_| RepositoryError::InvalidData)?;
+        if serde_json::to_value(session.snapshot()).map_err(|_| RepositoryError::InvalidData)?
+            != checkpoint
+        {
             return Err(RepositoryError::CheckpointMismatch);
         }
         Ok(MatchAuthority::new(session))

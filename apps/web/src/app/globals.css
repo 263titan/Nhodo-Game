@@ -32,7 +32,7 @@ button:disabled { cursor: default; }
 .engine-state.live i { background: var(--sage); box-shadow: 0 0 12px rgb(170 177 139 / 65%); }
 .game-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, .75fr); gap: clamp(24px, 4vw, 58px); max-width: 1440px; margin: 0 auto; padding: 42px 0 38px; }
 .play-column { min-width: 0; }
-.round-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 23px; }
+.round-heading { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 23px; }
 .kicker, .panel-overline, .metric-label, .phase-label { color: var(--sun); font-size: 9px; font-weight: 700; letter-spacing: .2em; }
 .round-heading h1 { margin: 8px 0 0; font-family: "Playfair Display", Georgia, serif; font-size: clamp(34px, 4vw, 56px); font-weight: 500; letter-spacing: -.035em; }
 .round-heading h1 em { color: var(--sun); font-weight: 500; }

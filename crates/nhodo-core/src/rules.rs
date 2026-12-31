@@ -22,6 +22,8 @@ pub struct RulesProfile {
     pub stage_targets: Vec<u32>,
     pub remaining_policy: RemainingStonePolicy,
     pub require_striker_catch: bool,
+    /// Optional number of successful stages required to complete a session.
+    pub max_stages: Option<u32>,
 }
 
 impl RulesProfile {
@@ -34,6 +36,7 @@ impl RulesProfile {
             return Err(ProfileError::InvalidStageTarget);
         }
         if self.minimum_sweep > self.starting_stones { return Err(ProfileError::InvalidMinimumSweep); }
+        if self.max_stages == Some(0) { return Err(ProfileError::InvalidStageLimit); }
         Ok(())
     }
 
@@ -52,6 +55,7 @@ pub enum ProfileError {
     MissingStageTargets,
     InvalidStageTarget,
     InvalidMinimumSweep,
+    InvalidStageLimit,
 }
 
 /// An intentionally labelled example profile for tests and development.
@@ -66,6 +70,7 @@ pub fn development_profile() -> RulesProfile {
         stage_targets: vec![1, 2, 3],
         remaining_policy: RemainingStonePolicy::Unrestricted,
         require_striker_catch: true,
+        max_stages: None,
     }
 }
 

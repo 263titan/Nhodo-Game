@@ -75,6 +75,8 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const initialized = useRef(false);
+  const previousHeld = useRef(held);
+  const movementStart = useRef(0);
   const position = useMemo(() => {
     if (held) return new THREE.Vector3(((index % 5) - 2) * 0.24, 0.52 + Math.floor(index / 5) * 0.08, 1.05);
     const angle = index * 2.39996;
@@ -87,6 +89,10 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
 
   useFrame(({ clock }, delta) => {
     if (!mesh.current) return;
+    if (previousHeld.current !== held) {
+      previousHeld.current = held;
+      movementStart.current = clock.elapsedTime;
+    }
     if (!initialized.current) {
       mesh.current.position.copy(position);
       mesh.current.rotation.copy(rotation);
@@ -95,6 +101,9 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
     }
     const distance = mesh.current.position.distanceTo(position);
     mesh.current.position.lerp(position, 1 - Math.exp(-delta * (held ? 12 : 8)));
+    const travel = Math.min(1, (clock.elapsedTime - movementStart.current) / 0.42);
+    const lift = movementStart.current > 0 ? Math.sin(travel * Math.PI) * (held ? 0.14 : 0.1) : 0;
+    mesh.current.position.y = position.y + lift;
     mesh.current.rotation.x = THREE.MathUtils.damp(mesh.current.rotation.x, rotation.x, 9, delta);
     mesh.current.rotation.y = THREE.MathUtils.damp(mesh.current.rotation.y, rotation.y, 9, delta);
     mesh.current.rotation.z = THREE.MathUtils.damp(mesh.current.rotation.z, rotation.z + (distance > 0.025 ? 0.18 : 0), 8, delta);

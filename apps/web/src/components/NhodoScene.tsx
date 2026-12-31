@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { Canvas, ThreeEvent, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
+import type { ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { RoundPhase, Vana } from "@/game/round-engine";
@@ -9,6 +10,7 @@ import { airtimeTicksFromDrag } from "@/game/toss-physics";
 
 type Props = {
   phase: RoundPhase;
+  airtimeTicks: number;
   vana: Vana[];
   selectedBankIds: number[];
   onToss: (airtimeTicks: number) => void;
@@ -75,13 +77,22 @@ function MovingHand({ phase }: { phase: RoundPhase }) {
   );
 }
 
-function Amai({ airborne }: { airborne: boolean }) {
+function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: number }) {
   const stone = useRef<THREE.Mesh>(null);
+  const flightStart = useRef<number | null>(null);
   useFrame(({ clock }) => {
     if (!stone.current) return;
     const t = clock.elapsedTime;
-    stone.current.position.y = airborne ? 0.45 + Math.abs(Math.sin(t * 2.5)) * 1.7 : 0.29;
-    stone.current.position.x = airborne ? Math.sin(t * 1.25) * 0.18 : 0.86;
+    if (!airborne) {
+      flightStart.current = null;
+      stone.current.position.set(0.86, 0.29, 0.4);
+      return;
+    }
+    if (flightStart.current === null) flightStart.current = t;
+    const duration = Math.max(0.42, airtimeTicks * 0.42);
+    const progress = Math.min(1, (t - flightStart.current) / duration);
+    stone.current.position.y = 0.29 + Math.sin(progress * Math.PI) * 1.9;
+    stone.current.position.x = 0.86 + Math.sin(progress * Math.PI) * 0.2;
     stone.current.rotation.set(t * 0.55, t * 0.8, t * 0.38);
   });
   return (
@@ -92,7 +103,7 @@ function Amai({ airborne }: { airborne: boolean }) {
   );
 }
 
-function PlayingSurface({ phase, vana, selectedBankIds, onToss, onExtract, onSelectBank }: Props) {
+function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, onExtract, onSelectBank }: Props) {
   const gestureStart = useRef<number | null>(null);
   const airborne = phase === "ExtractionAirborne" || phase === "SweepAirborne";
   const canExtract = phase === "ExtractionAirborne";
@@ -145,7 +156,7 @@ function PlayingSurface({ phase, vana, selectedBankIds, onToss, onExtract, onSel
         </mesh>
         {pit.map((item, index) => <Pebble key={item.id} item={item} index={index} held={false} selected={false} interactive={canExtract} onSelect={() => onExtract(item.id)} />)}
         {held.map((item, index) => <Pebble key={item.id} item={item} index={index} held selected={selectedBankIds.includes(item.id)} interactive={canBank} onSelect={() => onSelectBank(item.id)} />)}
-        <Amai airborne={airborne} />
+        <Amai airborne={airborne} airtimeTicks={airtimeTicks} />
         <MovingHand phase={phase} />
       </group>
       <ContactShadows position={[0, -0.16, 0]} opacity={0.42} scale={7} blur={2.5} far={3} />

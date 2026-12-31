@@ -79,6 +79,9 @@ async fn create_match(
     if request.match_id.trim().is_empty() || request.match_id.len() > 80 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid match id"));
     }
+    if request.players.iter().any(|player| !state.player_tokens.values().any(|id| *id == player.id)) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "every match player must have a configured authentication token"));
+    }
     let session = GameSession::new(request.rules, request.players)
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid match configuration"))?;
     let match_id = request.match_id;
@@ -134,7 +137,8 @@ fn parse_player_tokens(raw: &str) -> Result<HashMap<String, PlayerId>, String> {
     for item in raw.split(',').filter(|item| !item.trim().is_empty()) {
         let (player, token) = item.split_once('=').ok_or("expected PLAYER_ID=TOKEN entries")?;
         let id = player.parse::<u32>().map_err(|_| "invalid player id")?;
-        if token.trim().len() < 32 { return Err("player tokens must contain at least 32 characters".into()); }
+        let token = token.trim();
+        if token.len() < 32 { return Err("player tokens must contain at least 32 characters".into()); }
         if tokens.insert(token.to_owned(), PlayerId(id)).is_some() { return Err("duplicate player token".into()); }
     }
     Ok(tokens)

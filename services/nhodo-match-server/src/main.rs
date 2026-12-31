@@ -294,7 +294,11 @@ mod tests {
         } else {
             Body::empty()
         };
-        router.oneshot(builder.body(body).unwrap()).await.unwrap().status()
+        router
+            .oneshot(builder.body(body).unwrap())
+            .await
+            .unwrap()
+            .status()
     }
 
     #[tokio::test]

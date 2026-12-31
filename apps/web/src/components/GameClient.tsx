@@ -162,11 +162,11 @@ export function GameClient() {
   const pitVana = useMemo(() => state.vana.filter((item) => item.location === "Pit"), [state.vana]);
   const heldVana = useMemo(() => state.vana.filter((item) => item.location === "Held"), [state.vana]);
   const bankedVana = useMemo(() => state.vana.filter((item) => item.location === "Banked"), [state.vana]);
-  const airborne = state.phase === "ExtractionAirborne" || state.phase === "SweepAirborne";
-  const canExtract = state.phase === "ExtractionAirborne";
-  const canChooseBank = state.phase === "SweepAirborne";
+  const airborne = !tutorialOpen && (state.phase === "ExtractionAirborne" || state.phase === "SweepAirborne");
+  const canExtract = !tutorialOpen && state.phase === "ExtractionAirborne";
+  const canChooseBank = !tutorialOpen && state.phase === "SweepAirborne";
   const exactBankSelection = selectedBankIds.length === state.bankTarget;
-  const catchReady = state.phase === "ExtractionCatch" || state.phase === "SweepCatch";
+  const catchReady = !tutorialOpen && (state.phase === "ExtractionCatch" || state.phase === "SweepCatch");
 
   const demoPhase: RoundState["phase"] = tutorialStep === 0
     ? "ExtractionAirborne"

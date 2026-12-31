@@ -49,11 +49,19 @@ impl Stone {
 
 /// Simulation tuning in game-world units and seconds.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PhysicsConfig { pub fixed_dt: f32, pub linear_damping: f32, pub restitution: f32, pub max_substeps: u32, pub bounds: Option<ArenaBounds> }
+pub struct PhysicsConfig { pub fixed_dt: f32, pub linear_damping: f32, pub restitution: f32, pub max_substeps: u32, pub bounds: Option<ArenaBounds>, pub pit: Option<Pit> }
 
 /// Axis-aligned playable ground-plane boundary. Pebble centres remain inside radius-adjusted bounds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ArenaBounds { pub min: Vec2, pub max: Vec2 }
+
+/// Circular shallow-hole capture zone for the Nhodo ground plane.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pit { pub center: Vec2, pub radius: f32 }
+
+impl Pit {
+    fn is_valid(self) -> bool { self.center.x.is_finite() && self.center.y.is_finite() && self.radius.is_finite() && self.radius > 0.0 }
+}
 
 impl ArenaBounds {
     fn is_valid(self) -> bool {
@@ -63,7 +71,7 @@ impl ArenaBounds {
 }
 
 impl Default for PhysicsConfig {
-    fn default() -> Self { Self { fixed_dt: 1.0 / 120.0, linear_damping: 2.8, restitution: 0.42, max_substeps: 16, bounds: Some(ArenaBounds { min: Vec2::new(-5.0, -5.0), max: Vec2::new(5.0, 5.0) }) } }
+    fn default() -> Self { Self { fixed_dt: 1.0 / 120.0, linear_damping: 2.8, restitution: 0.42, max_substeps: 16, bounds: Some(ArenaBounds { min: Vec2::new(-5.0, -5.0), max: Vec2::new(5.0, 5.0) }), pit: None } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -81,6 +89,7 @@ impl Simulation {
             restitution: config.restitution.clamp(0.0, 1.0),
             max_substeps: config.max_substeps.max(1),
             bounds: config.bounds.filter(|bounds| bounds.is_valid()),
+            pit: config.pit.filter(|pit| pit.is_valid()),
         };
         Self { stones: Vec::new(), config, accumulator: 0.0 }
     }
@@ -133,11 +142,23 @@ impl Simulation {
             if stone.is_active {
                 stone.position += stone.velocity * dt;
                 self.resolve_boundary(stone);
+                self.resolve_pit(stone);
                 stone.velocity = stone.velocity * damping;
                 if stone.velocity.length_squared() < 1.0e-6 { stone.velocity = Vec2::ZERO; }
             }
         }
         self.solve_collisions();
+    }
+
+    fn resolve_pit(&self, stone: &mut Stone) {
+        let Some(pit) = self.config.pit else { return; };
+        let offset = stone.position - pit.center;
+        let capture_radius = (pit.radius - stone.radius).max(0.0);
+        if offset.length_squared() <= capture_radius * capture_radius {
+            // A captured pebble is retained in the simulation ledger but no longer participates in motion.
+            stone.is_active = false;
+            stone.velocity = Vec2::ZERO;
+        }
     }
 
     fn resolve_boundary(&self, stone: &mut Stone) {
@@ -222,11 +243,30 @@ mod tests {
             restitution: 1.0,
             max_substeps: 16,
             bounds: Some(ArenaBounds { min: Vec2::new(-1.0, -1.0), max: Vec2::new(1.0, 1.0) }),
+            pit: None,
         });
         sim.add_stone(Stone { id: StoneId(1), position: Vec2::new(0.0, 0.0), velocity: Vec2::new(200.0, 0.0), radius: 0.1, is_active: true });
         sim.advance(1.0 / 120.0);
         assert!(sim.stones()[0].position.x <= 0.9001);
         assert!(sim.stones()[0].velocity.x < 0.0);
+    }
+
+    #[test]
+    fn pit_captures_a_pebble_without_removing_its_identity() {
+        let mut sim = Simulation::new(PhysicsConfig {
+            fixed_dt: 1.0 / 120.0,
+            linear_damping: 0.0,
+            restitution: 0.4,
+            max_substeps: 16,
+            bounds: None,
+            pit: Some(Pit { center: Vec2::ZERO, radius: 0.25 }),
+        });
+        sim.add_stone(Stone::new(StoneId(44), Vec2::new(-0.5, 0.0), 0.05));
+        sim.apply_impulse(StoneId(44), Vec2::new(40.0, 0.0));
+        for _ in 0..12 { sim.advance(1.0 / 120.0); }
+        assert_eq!(sim.stones()[0].id, StoneId(44));
+        assert!(!sim.stones()[0].is_active);
+        assert_eq!(sim.stones()[0].velocity, Vec2::ZERO);
     }
 
     #[test]

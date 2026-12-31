@@ -29,8 +29,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Format Rust workspace
-        run: cargo fmt --all
+      - name: Resolve workspace dependencies
+        run: cargo generate-lockfile
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Tests
@@ -54,4 +56,4 @@ jobs:
       - name: Resolve workspace dependencies
         run: cargo generate-lockfile
       - name: Compile engine for WebAssembly
-        run: cargo build --release --target wasm32-unknown-unknown -p nhodo-core
+        run: cargo build --locked --release --target wasm32-unknown-unknown -p nhodo-core

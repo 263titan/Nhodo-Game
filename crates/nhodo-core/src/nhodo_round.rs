@@ -77,6 +77,20 @@ pub struct NhodoRound {
 }
 
 impl NhodoRound {
+    fn target_for_stage(stage: u32) -> u32 {
+        stage.min(10)
+    }
+
+    fn vana_count_for_stage(&self, stage: u32) -> u32 {
+        let target = Self::target_for_stage(stage);
+        let rounded_up = self.starting_vana.div_ceil(target) * target;
+        if rounded_up <= 20 {
+            rounded_up
+        } else {
+            (20 / target) * target
+        }
+    }
+
     pub fn new(starting_vana: u32, stage_limit: Option<u32>) -> Result<Self, RoundError> {
         if !(10..=20).contains(&starting_vana) { return Err(RoundError::InvalidStartingCount); }
         let vana = (0..starting_vana).map(|id| Vana { id, location: VanaLocation::Pit }).collect();
@@ -116,6 +130,7 @@ impl NhodoRound {
     fn begin_toss(&mut self, airtime_ticks: u32, sweep_in: bool) -> Result<Vec<RoundEvent>, RoundError> {
         if airtime_ticks == 0 { return Err(RoundError::InvalidAirtime); }
         self.snapshot.ticks_until_catch = airtime_ticks;
+        self.snapshot.last_foul = None;
         self.snapshot.phase = if sweep_in { RoundPhase::SweepAirborne } else { RoundPhase::ExtractionAirborne };
         Ok(vec![RoundEvent::AmaiTossed { sweep_in, airtime_ticks }])
     }

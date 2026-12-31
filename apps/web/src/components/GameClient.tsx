@@ -103,7 +103,8 @@ export function GameClient() {
       } else {
         setState((previous) => applyRoundAction(previous, action));
       }
-      if ("TossAmai" in action) setNotice("Amai up. Move with purpose.");
+      if (typeof action === "string") setNotice("Keep your eye on the amai.");
+      else if ("TossAmai" in action) setNotice("Amai up. Move with purpose.");
       else if ("Extract" in action) setNotice("Good scoop. Keep your eye on the amai.");
       else if ("ReturnAndBank" in action) setNotice("Bank choice locked. Prepare to catch.");
       else if ("CatchAmai" in action) setNotice("Catch complete.");

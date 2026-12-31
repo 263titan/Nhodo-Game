@@ -325,7 +325,15 @@ export function GameClient() {
                   <button
                     key={item.id}
                     type="button"
-                    className={`vana-stone held-stone stone-${index % 6} ${canChooseBank ? "selectable" : ""} ${selectedBankIds.includes(item.id) ? "chosen" : ""}`}
+                    className={[
+                      "vana-stone",
+                      "held-stone",
+                      `stone-${index % 6}`,
+                      canChooseBank && "selectable",
+                      selectedBankIds.includes(item.id) && "chosen",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     disabled={!canChooseBank}
                     aria-pressed={selectedBankIds.includes(item.id)}
                     aria-label={`Select vana ${item.id + 1} to bank`}

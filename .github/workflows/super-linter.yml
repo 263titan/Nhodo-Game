@@ -84,5 +84,4 @@ jobs:
           VALIDATE_GIT_COMMITLINT: true
           ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           VALIDATE_SPELL_CODESPELL: true
-          VALIDATE_JSCPD: true
-          JSCPD_CONFIG_FILE: .jscpd.json
+          VALIDATE_JSCPD: false

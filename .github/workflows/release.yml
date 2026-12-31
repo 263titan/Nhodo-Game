@@ -18,6 +18,7 @@ jobs:
     name: Build ${{ matrix.platform }}
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      PLATFORM: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +59,7 @@ jobs:
           cp README.md dist/
           cp -R docs dist/docs
           cp target/release/*nhodo_core* dist/ 2>/dev/null || true
-          tar -czf "nhodo-engine-${{ matrix.platform }}-$RELEASE_TAG.tar.gz" -C dist .
+          tar -czf "nhodo-engine-$PLATFORM-$RELEASE_TAG.tar.gz" -C dist .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: nhodo-engine-${{ matrix.platform }}

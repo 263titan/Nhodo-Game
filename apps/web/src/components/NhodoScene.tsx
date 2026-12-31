@@ -113,8 +113,9 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
   });
 
   return (
-    {/* biome-ignore lint/a11y/noStaticElementInteractions: Three.js meshes are interactive game pieces. */}
-    <mesh
+    <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Three.js meshes are interactive game pieces. */}
+      <mesh
       ref={mesh}
       scale={[scale * 0.31, scale * 0.22, scale * 0.27]}
       castShadow
@@ -130,7 +131,8 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
       <primitive object={geometry} attach="geometry" />
       <meshStandardMaterial color={stonePalette[item.id % stonePalette.length]} roughness={0.96} metalness={0} />
       {selected && <mesh scale={1.18}><icosahedronGeometry args={[1, 1]} /><meshBasicMaterial color="#e7bd7d" wireframe /></mesh>}
-    </mesh>
+      </mesh>
+    </>
   );
 }
 

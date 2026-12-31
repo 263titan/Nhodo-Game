@@ -1,0 +1,64 @@
+name: Web app quality gates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "crates/nhodo-core/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/web.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Typecheck, Vitest, Playwright and export
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install wasm-bindgen CLI
+        run: cargo install wasm-bindgen-cli --version 0.2.132 --locked
+      - name: Build Rust engine for WebAssembly
+        run: |
+          cargo build --release --target wasm32-unknown-unknown -p nhodo-core --locked
+          wasm-bindgen --target web --out-dir apps/web/public/wasm target/wasm32-unknown-unknown/release/nhodo_core.wasm
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Check TypeScript types
+        working-directory: apps/web
+        run: npm run typecheck
+      - name: Unit tests (Vitest)
+        working-directory: apps/web
+        run: npm test
+      - name: Install Playwright Chromium
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Build static export
+        working-directory: apps/web
+        env:
+          GITHUB_PAGES: "true"
+        run: npm run build
+      - name: End-to-end tests (Playwright)
+        working-directory: apps/web
+        run: npm run test:e2e

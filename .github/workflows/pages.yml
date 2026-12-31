@@ -1,12 +1,16 @@
-name: Publish project documentation
+name: Deploy Nhodo Web App
 
 on:
   push:
     branches: [main]
     paths:
-      - "README.md"
+      - "apps/web/**"
+      - "crates/nhodo-core/**"
       - "docs/**"
       - "mkdocs.yml"
+      - "README.md"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -24,21 +28,48 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
-      - name: Install documentation toolchain
-        run: python -m pip install --upgrade mkdocs-material
-      - name: Build documentation with strict checks
-        run: mkdocs build --strict --site-dir _site
+      - name: Install wasm-bindgen CLI
+        run: cargo install wasm-bindgen-cli --version 0.2.132 --locked
+      - name: Build Rust engine for WebAssembly
+        run: |
+          cargo build --release --target wasm32-unknown-unknown -p nhodo-core --locked
+          wasm-bindgen --target web --out-dir apps/web/public/wasm target/wasm32-unknown-unknown/release/nhodo_core.wasm
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+      - name: Check TypeScript types
+        working-directory: apps/web
+        run: npm run typecheck
+      - name: Unit tests
+        working-directory: apps/web
+        run: npm test
+      - name: Build exported web app
+        working-directory: apps/web
+        env:
+          GITHUB_PAGES: "true"
+        run: npm run build
+      - name: Build engineering docs into app
+        run: |
+          python -m pip install --upgrade mkdocs-material
+          mkdocs build --strict --site-dir apps/web/out/docs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
-          path: _site
+          path: apps/web/out
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
     permissions:

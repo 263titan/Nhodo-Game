@@ -1,3 +1,3 @@
 [codespell]
 ignore-words-list = atLeast,AtLeast
-skip = .git,Cargo.lock,target,node_modules,site
+skip = .git,Cargo.lock,target,node_modules,site,out,.next,tsconfig.tsbuildinfo,package-lock.json,test-results,playwright-report,wasm

@@ -9,6 +9,9 @@ out/
 dist/
 coverage/
 *.tsbuildinfo
+test-results/
+playwright-report/
+apps/web/public/wasm/
 
 # Editors / OS
 .vscode/

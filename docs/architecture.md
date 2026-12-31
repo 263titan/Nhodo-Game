@@ -5,8 +5,8 @@
 The Rust crate owns gameplay-domain state, mathematical simulation and rule evaluation. Rendering and application code are adapters.
 
 ```text
-Browser / Mobile Client
-  Next.js shell (optional) + TypeScript input adapter
+Browser / Mobile Client (apps/web)
+  Next.js static export + TypeScript input adapter
   Three.js / React Three Fiber renderer
                  | commands / snapshots / events
                  v
@@ -39,7 +39,7 @@ The initial solver is a small, auditable foundation: 2D circle contacts, positio
 
 ## WebAssembly ABI
 
-Do not expose internal Rust structs as a permanent JavaScript ABI. Define a versioned interface with explicit commands, snapshots and event buffers. Begin with a compact typed-array snapshot; adopt shared memory only after profiling and a synchronization design.
+Do not expose internal Rust structs as a permanent JavaScript ABI. Define a versioned interface with explicit commands, snapshots and event buffers. `crates/nhodo-core/src/wasm.rs` currently exposes a versioned JSON bridge (`WasmSession`) that owns both `GameSession` and `Simulation`: rules actions are validated first, and only accepted sweeps/ticks apply physics impulses and step the fixed-step solver. Begin with a compact typed-array snapshot; adopt shared memory only after profiling and a synchronization design.
 
 ## Multiplayer integrity
 

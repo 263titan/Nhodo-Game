@@ -1,6 +1,6 @@
 site_name: Nhodo Game
 site_description: Engineering documentation for a dedicated digital Nhodo platform
-site_url: https://263titan.github.io/Nhodo-Game/
+site_url: https://263titan.github.io/Nhodo-Game/docs/
 repo_url: https://github.com/263titan/Nhodo-Game
 repo_name: 263titan/Nhodo-Game
 theme:

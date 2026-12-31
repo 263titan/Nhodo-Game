@@ -169,7 +169,7 @@ export function GameClient() {
     const heldCount = tutorialStep === 2 ? 3 : 2;
     return Array.from({ length: 12 }, (_, id) => ({
       id,
-      location: id >= 12 - heldCount ? "Held" : "Pit",
+      location: (id >= 12 - heldCount ? "Held" : "Pit") as RoundState["vana"][number]["location"],
     }));
   }, [tutorialStep]);
   const demoSelectedBankIds = tutorialStep === 2 ? [11] : [];

@@ -330,7 +330,7 @@ export function GameClient() {
 
           <div className="action-area">
             {(state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss") && (
-              <button className="primary-action" type="button" onClick={() => toss(8)} disabled={engine === "loading"}>
+              <button className="primary-action" type="button" onClick={() => toss(8)} disabled={engine === "loading" || tutorialOpen}>
                 <span>↑</span> TOSS THE AMAI
               </button>
             )}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/nhodo-core"]
+members = ["crates/nhodo-core", "services/nhodo-match-server"]
 
 [workspace.package]
 version = "0.1.0"

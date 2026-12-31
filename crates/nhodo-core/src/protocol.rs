@@ -11,6 +11,13 @@ pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MAX_REPLAY_ACTIONS: usize = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthoritativeCommand {
+    pub sequence: u64,
+    pub expected_stage: u32,
+    pub actor: PlayerId,
+    pub action: GameAction,
+}
+
 pub struct ReplayEnvelope {
     pub format_version: u32,
     pub engine_version: String,
@@ -85,7 +92,8 @@ impl SessionSummary {
             display_name: player.display_name.clone(),
             banked_pebbles: session.banked_count_for(player.id) as u32,
         }).collect();
-        let completed_stages = if session.snapshot().last_outcome == Some(crate::game::TurnOutcome::Success) {
+        let completed_stages = if session.snapshot().last_outcome == Some(crate::game::TurnOutcome::Success)
+            && session.snapshot().session_status == SessionStatus::Completed {
             session.snapshot().stage
         } else {
             session.snapshot().stage.saturating_sub(1)

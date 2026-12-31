@@ -203,13 +203,7 @@ async fn main() {
         player_tokens: Arc::new(player_tokens),
         admin_token: Arc::new(admin_token),
     };
-    let app = Router::new()
-        .route("/healthz", get(health))
-        .route("/matches", post(create_match))
-        .route("/matches/{match_id}/actions", post(submit_action))
-        .route("/matches/{match_id}/replay", get(get_replay))
-        .layer(DefaultBodyLimit::max(1024 * 1024))
-        .with_state(state);
+    let app = app(state);
     let address: SocketAddr = env::var("NHODO_BIND")
         .unwrap_or_else(|_| "127.0.0.1:8080".into())
         .parse()
@@ -220,4 +214,165 @@ async fn main() {
     axum::serve(listener, app)
         .await
         .expect("serve match server");
+}
+
+fn app(state: AppState) -> Router {
+    Router::new()
+        .route("/healthz", get(health))
+        .route("/matches", post(create_match))
+        .route("/matches/{match_id}/actions", post(submit_action))
+        .route("/matches/{match_id}/replay", get(get_replay))
+        .layer(DefaultBodyLimit::max(1024 * 1024))
+        .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{body::Body, http::Request};
+    use nhodo_core::RemainingStonePolicy;
+    use tower::ServiceExt;
+
+    const ADMIN: &str = "admin-token-with-at-least-32-characters";
+    const PLAYER_ONE: &str = "player-one-token-with-at-least-32-characters";
+    const PLAYER_TWO: &str = "player-two-token-with-at-least-32-characters";
+    const OUTSIDER: &str = "outsider-token-with-at-least-32-characters";
+
+    fn test_state() -> AppState {
+        AppState {
+            matches: Arc::new(RwLock::new(HashMap::new())),
+            player_tokens: Arc::new(HashMap::from([
+                (PLAYER_ONE.to_owned(), PlayerId(7)),
+                (PLAYER_TWO.to_owned(), PlayerId(9)),
+                (OUTSIDER.to_owned(), PlayerId(11)),
+            ])),
+            admin_token: Arc::new(ADMIN.to_owned()),
+        }
+    }
+
+    fn profile() -> RulesProfile {
+        RulesProfile {
+            id: "integration-test".into(),
+            display_name: "Integration test profile".into(),
+            description: "A test-only profile.".into(),
+            starting_stones: 12,
+            minimum_sweep: 1,
+            stage_targets: vec![1],
+            remaining_policy: RemainingStonePolicy::Unrestricted,
+            require_striker_catch: true,
+            max_stages: None,
+        }
+    }
+
+    fn players() -> Vec<Player> {
+        vec![
+            Player { id: PlayerId(7), display_name: "Player One".into() },
+            Player { id: PlayerId(9), display_name: "Player Two".into() },
+        ]
+    }
+
+    async fn send(
+        router: Router,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        body: Option<serde_json::Value>,
+    ) -> StatusCode {
+        let mut builder = Request::builder().method(method).uri(uri);
+        if let Some(token) = token {
+            builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        let body = body.map_or_else(Body::empty, |value| Body::from(value.to_string()));
+        router.oneshot(builder.body(body).unwrap()).await.unwrap().status()
+    }
+
+    #[tokio::test]
+    async fn health_endpoint_is_public() {
+        assert_eq!(
+            send(app(test_state()), "GET", "/healthz", None, None).await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn match_creation_requires_admin_and_rejects_duplicates() {
+        let router = app(test_state());
+        let request = serde_json::json!({
+            "match_id": "integration-match",
+            "rules": profile(),
+            "players": players()
+        });
+        assert_eq!(
+            send(router.clone(), "POST", "/matches", None, Some(request.clone())).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            send(router.clone(), "POST", "/matches", Some(ADMIN), Some(request.clone())).await,
+            StatusCode::CREATED
+        );
+        assert_eq!(
+            send(router, "POST", "/matches", Some(ADMIN), Some(request)).await,
+            StatusCode::CONFLICT
+        );
+    }
+
+    #[tokio::test]
+    async fn action_identity_is_bound_to_the_authenticated_player() {
+        let router = app(test_state());
+        let created = serde_json::json!({
+            "match_id": "identity-match",
+            "rules": profile(),
+            "players": players()
+        });
+        assert_eq!(
+            send(router.clone(), "POST", "/matches", Some(ADMIN), Some(created)).await,
+            StatusCode::CREATED
+        );
+
+        let spoofed = serde_json::json!({
+            "sequence": 0,
+            "expected_stage": 1,
+            "action": { "TossStriker": { "actor": 9, "airtime_ticks": 2 } }
+        });
+        assert_eq!(
+            send(router.clone(), "POST", "/matches/identity-match/actions", Some(PLAYER_ONE), Some(spoofed)).await,
+            StatusCode::CONFLICT
+        );
+
+        let valid = serde_json::json!({
+            "sequence": 0,
+            "expected_stage": 1,
+            "action": { "TossStriker": { "actor": 7, "airtime_ticks": 2 } }
+        });
+        assert_eq!(
+            send(router, "POST", "/matches/identity-match/actions", Some(PLAYER_ONE), Some(valid)).await,
+            StatusCode::OK
+        );
+    }
+
+    #[tokio::test]
+    async fn replay_is_available_only_to_authenticated_match_members() {
+        let router = app(test_state());
+        let created = serde_json::json!({
+            "match_id": "replay-match",
+            "rules": profile(),
+            "players": players()
+        });
+        assert_eq!(
+            send(router.clone(), "POST", "/matches", Some(ADMIN), Some(created)).await,
+            StatusCode::CREATED
+        );
+        assert_eq!(
+            send(router.clone(), "GET", "/matches/replay-match/replay", None, None).await,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            send(router.clone(), "GET", "/matches/replay-match/replay", Some(OUTSIDER), None).await,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            send(router, "GET", "/matches/replay-match/replay", Some(PLAYER_TWO), None).await,
+            StatusCode::OK
+        );
+    }
 }

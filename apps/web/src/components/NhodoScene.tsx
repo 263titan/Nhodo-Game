@@ -163,7 +163,7 @@ function MovingHand({ target, phase, tutorialMode }: { target: MutableRefObject<
         <capsuleGeometry args={[0.16, 0.38, 5, 10]} />
         <meshStandardMaterial color="#9b6549" roughness={0.78} />
       </mesh>
-      {[-0.18, -0.06, 0.06, 0.18].map((x, i) => (
+      {[-0.18, -0.06, 0.06, 0.18].map((x) => (
         <mesh key={x} position={[x, 0.025, -0.19]} rotation={[0.32, 0, x * 0.4]} castShadow>
           <capsuleGeometry args={[0.045, 0.2, 4, 8]} />
           <meshStandardMaterial color="#c18a68" roughness={0.76} />

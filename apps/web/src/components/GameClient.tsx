@@ -1,457 +1,289 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  advanceTick,
-  bankedByPlayer,
-  beginSweep,
-  createGame,
-  defaultRules,
-  type GameState,
-  resolveCatch,
-  sweepStone,
-  targetForStage,
-  tossStriker,
-} from "@/game/engine";
-import { loadNhodoWasm, type WasmSessionHandle } from "@/game/wasm";
+  applyRoundAction,
+  createRound,
+  type FoulReason,
+  type RoundAction,
+  type RoundState,
+} from "@/game/round-engine";
+import { loadNhodoWasm, type WasmNhodoRoundHandle } from "@/game/wasm";
 
-const Arena = dynamic(() => import("@/components/Arena").then((m) => m.Arena), {
-  ssr: false,
-});
-
-type RustSnapshot = {
-  phase: GameState["snapshot"]["phase"];
+type WasmSnapshot = {
+  phase: RoundState["phase"];
   stage: number;
-  active_player: number;
-  swept_this_turn: number;
-  ticks_until_catch_window: number;
-  last_outcome: string | null;
-  session_status: GameState["snapshot"]["sessionStatus"];
+  pit_count: number;
+  held_count: number;
+  banked_count: number;
+  bank_target: number;
+  ticks_until_catch: number;
+  last_foul: FoulReason | null;
+  completed_stages: number;
 };
+type WasmVana = { id: number; location: RoundState["vana"][number]["location"] };
 
-type RustPebble = {
-  id: number;
-  group: GameState["stones"][number]["group"];
-  banked_by: number | null;
-};
-
-type RustPhysicsStone = {
-  id: number;
-  x: number;
-  z: number;
-  active: boolean;
-};
-
-function phaseLabel(phase: GameState["snapshot"]["phase"]) {
-  switch (phase) {
-    case "AwaitingToss":
-      return "Awaiting toss";
-    case "StrikerAirborne":
-      return "Striker airborne";
-    case "Sweeping":
-      return "Sweeping";
-    case "CatchWindow":
-      return "Catch window";
-    case "Resolved":
-      return "Resolved";
-  }
-}
-
-function toSnapshot(value: RustSnapshot): GameState["snapshot"] {
+function readWasm(session: WasmNhodoRoundHandle, previous: RoundState): RoundState {
+  const snapshot = JSON.parse(session.snapshot_json()) as WasmSnapshot;
+  const vana = JSON.parse(session.vana_json()) as WasmVana[];
   return {
-    phase: value.phase,
-    stage: value.stage,
-    activePlayer: value.active_player,
-    sweptThisTurn: value.swept_this_turn,
-    ticksUntilCatchWindow: value.ticks_until_catch_window,
-    lastOutcome: value.last_outcome,
-    sessionStatus: value.session_status,
-  };
-}
-
-function toStones(
-  pebbles: RustPebble[],
-  positions: RustPhysicsStone[],
-  previous: GameState["stones"],
-): GameState["stones"] {
-  const byId = new Map(previous.map((stone) => [stone.id, stone]));
-  const posById = new Map(positions.map((stone) => [stone.id, stone]));
-  return pebbles.map((pebble) => {
-    const old = byId.get(pebble.id);
-    const pos = posById.get(pebble.id);
-    return {
-      id: pebble.id,
-      group: pebble.group,
-      bankedBy: pebble.banked_by,
-      x: pos?.x ?? old?.x ?? 0,
-      z: pos?.z ?? old?.z ?? 0,
-    };
-  });
-}
-
-function configForRules() {
-  return {
-    rules: {
-      id: defaultRules.id,
-      display_name: defaultRules.displayName,
-      description:
-        "Development example profile used by the web vertical slice.",
-      starting_stones: defaultRules.startingStones,
-      minimum_sweep: defaultRules.minimumSweep,
-      stage_targets: defaultRules.stageTargets,
-      remaining_policy: "Unrestricted",
-      require_striker_catch: defaultRules.requireStrikerCatch,
-      max_stages: defaultRules.maxStages,
-    },
-    players: [
-      { id: 1, display_name: "Player 1" },
-      { id: 2, display_name: "Player 2" },
-    ],
-  };
-}
-
-function outcomeMessage(snapshot: GameState["snapshot"]) {
-  switch (snapshot.lastOutcome) {
-    case "Success":
-      return snapshot.sessionStatus === "Completed"
-        ? "Success! Pebbles banked. Session completed."
-        : "Success! Pebbles banked and stage advanced.";
-    case "FoulMissedCatch":
-      return "Foul: missed catch. Swept pebbles returned. Turn passes.";
-    case "FoulInsufficientSweep":
-      return "Foul: insufficient sweep. Pebbles returned. Turn passes.";
-    case "FoulWrongRemainingCount":
-      return "Foul: wrong remaining pebble count. Turn passes.";
-    default:
-      return undefined;
-  }
-}
-
-function withLog(
-  state: GameState,
-  message?: string,
-): Pick<GameState, "log" | "logSeq"> {
-  if (!message) return { log: state.log, logSeq: state.logSeq };
-  const id = Math.max(state.logSeq, state.log[0]?.id ?? 0) + 1;
-  return {
-    log: [{ id, text: message }, ...state.log].slice(0, 20),
-    logSeq: id,
-  };
-}
-
-function syncFromSession(
-  session: WasmSessionHandle,
-  previous: GameState,
-  logEntry?: string,
-): GameState {
-  const snapshot = toSnapshot(
-    JSON.parse(session.snapshot_json()) as RustSnapshot,
-  );
-  const pebbles = JSON.parse(session.pebbles_json()) as RustPebble[];
-  const positions = JSON.parse(
-    session.physics_stones_json(),
-  ) as RustPhysicsStone[];
-  const synced: GameState = {
     ...previous,
-    snapshot,
-    stones: toStones(pebbles, positions, previous.stones),
+    phase: snapshot.phase,
+    stage: snapshot.stage,
+    pitCount: snapshot.pit_count,
+    heldCount: snapshot.held_count,
+    bankedCount: snapshot.banked_count,
+    bankTarget: snapshot.bank_target,
+    ticksUntilCatch: snapshot.ticks_until_catch,
+    lastFoul: snapshot.last_foul,
+    completedStages: snapshot.completed_stages,
+    vana,
+    pendingBankIds: [],
   };
-  return {
-    ...synced,
-    ...withLog(synced, outcomeMessage(snapshot) ?? logEntry),
-  };
+}
+
+function foulCopy(reason: FoulReason | null) {
+  switch (reason) {
+    case "MissedAmai": return "The amai slipped. Your loose vana returned to the pit.";
+    case "EmptyExtraction": return "No vana were scooped before the catch.";
+    case "WrongBankCount": return "That sweep left the wrong number outside. Try the exact bank target.";
+    default: return "";
+  }
+}
+
+function phaseCopy(phase: RoundState["phase"]) {
+  switch (phase) {
+    case "AwaitingExtractionToss": return "Toss the amai, then scoop vana from the pit.";
+    case "ExtractionAirborne": return "Scoop the vana while the amai is in the air.";
+    case "ExtractionCatch": return "Catch the amai with the same hand.";
+    case "AwaitingSweepToss": return "Toss again. This time, choose the vana to keep.";
+    case "SweepAirborne": return "Select exactly the stage target to bank. Return the rest.";
+    case "SweepCatch": return "Catch the amai to complete your sweep.";
+    case "SessionComplete": return "The round is complete. Well played.";
+  }
 }
 
 export function GameClient() {
-  const [state, setState] = useState<GameState>(() => createGame(defaultRules));
-  const [engineMode, setEngineMode] = useState<"ts" | "wasm">("ts");
-  const wasmRef = useRef<WasmSessionHandle | null>(null);
+  const [state, setState] = useState<RoundState>(() => createRound(12));
+  const [selectedBankIds, setSelectedBankIds] = useState<number[]>([]);
+  const [notice, setNotice] = useState("Amai ready. Your first scoop starts the round.");
+  const [engine, setEngine] = useState<"loading" | "wasm" | "typescript">("loading");
+  const wasmRef = useRef<WasmNhodoRoundHandle | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const mod = await loadNhodoWasm();
-      if (cancelled || !mod) return;
-      try {
-        const session = new mod.WasmSession(JSON.stringify(configForRules()));
-        wasmRef.current = session;
-        setEngineMode("wasm");
-        setState((prev) => {
-          const synced = syncFromSession(session, prev);
-          return {
-            ...synced,
-            ...withLog(synced, "Rust/WASM engine connected."),
-          };
-        });
-      } catch {
-        // Keep TypeScript fallback when the WASM bundle is unavailable.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  function applyWasm(
-    action: unknown,
-    fallback: (s: GameState) => GameState,
-    label: string,
-  ) {
-    const session = wasmRef.current;
-    if (!session) {
-      setState(fallback);
-      return;
-    }
-    try {
-      session.apply_action_json(JSON.stringify(action));
-      setState((prev) => syncFromSession(session, prev, label));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      setState((prev) => ({
-        ...prev,
-        ...withLog(prev, message.replace("Action rejected: ", "Rejected: ")),
-      }));
-    }
-  }
-
-  function reset() {
-    wasmRef.current = null;
-    setEngineMode("ts");
-    setState(createGame(defaultRules));
     void (async () => {
       const mod = await loadNhodoWasm();
-      if (!mod) return;
-      try {
-        const session = new mod.WasmSession(JSON.stringify(configForRules()));
-        wasmRef.current = session;
-        setEngineMode("wasm");
-        setState((prev) => {
-          const synced = syncFromSession(session, {
-            ...createGame(defaultRules),
-            logSeq: prev.logSeq,
-          });
-          return {
-            ...synced,
-            ...withLog(synced, "New game (Rust/WASM engine)."),
-          };
-        });
-      } catch {
-        // Fallback state is already active.
+      if (cancelled) return;
+      if (!mod?.WasmNhodoRound) {
+        setEngine("typescript");
+        setNotice("Practice round ready.");
+        return;
       }
+      try {
+        const session = new mod.WasmNhodoRound(JSON.stringify({ starting_vana: 12, stage_limit: null }));
+        wasmRef.current = session;
+        setState((previous) => readWasm(session, previous));
+        setEngine("wasm");
+        setNotice("Nhodo rules engine ready.");
+      } catch {
+        setEngine("typescript");
+        setNotice("Practice round ready.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const dispatch = useCallback((action: RoundAction) => {
+    try {
+      const session = wasmRef.current;
+      if (session) {
+        session.apply_action_json(JSON.stringify(action));
+        setState((previous) => readWasm(session, previous));
+      } else {
+        setState((previous) => applyRoundAction(previous, action));
+      }
+      if ("TossAmai" in action) setNotice("Amai up. Move with purpose.");
+      else if ("Extract" in action) setNotice("Good scoop. Keep your eye on the amai.");
+      else if ("ReturnAndBank" in action) setNotice("Bank choice locked. Prepare to catch.");
+      else if ("CatchAmai" in action) setNotice("Catch complete.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "That move is not available now.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne") return;
+    const timer = window.setTimeout(() => dispatch("AdvanceAirborneTick"), 420);
+    return () => window.clearTimeout(timer);
+  }, [state.phase, state.ticksUntilCatch, dispatch]);
+
+  useEffect(() => {
+    if (state.lastFoul) setNotice(foulCopy(state.lastFoul));
+  }, [state.lastFoul]);
+
+  const pitVana = useMemo(() => state.vana.filter((item) => item.location === "Pit"), [state.vana]);
+  const heldVana = useMemo(() => state.vana.filter((item) => item.location === "Held"), [state.vana]);
+  const bankedVana = useMemo(() => state.vana.filter((item) => item.location === "Banked"), [state.vana]);
+  const airborne = state.phase === "ExtractionAirborne" || state.phase === "SweepAirborne";
+  const canExtract = state.phase === "ExtractionAirborne";
+  const canChooseBank = state.phase === "SweepAirborne";
+  const exactBankSelection = selectedBankIds.length === state.bankTarget;
+  const catchReady = state.phase === "ExtractionCatch" || state.phase === "SweepCatch";
+
+  function toggleBank(id: number) {
+    setSelectedBankIds((current) => current.includes(id)
+      ? current.filter((value) => value !== id)
+      : [...current, id]);
+  }
+
+  function startFreshRound() {
+    wasmRef.current = null;
+    setState(createRound(12));
+    setSelectedBankIds([]);
+    setNotice("Amai ready. Your first scoop starts the round.");
+    setEngine("typescript");
+    void (async () => {
+      const mod = await loadNhodoWasm();
+      if (!mod?.WasmNhodoRound) return;
+      try {
+        const session = new mod.WasmNhodoRound(JSON.stringify({ starting_vana: 12, stage_limit: null }));
+        wasmRef.current = session;
+        setState((previous) => readWasm(session, previous));
+        setEngine("wasm");
+      } catch { /* The deterministic TypeScript rules adapter remains available. */ }
     })();
   }
 
-  const target = targetForStage(state.rules, state.snapshot.stage);
-
-  const statusTone = useMemo(() => {
-    if (state.snapshot.lastOutcome === "Success") return "badge-ok";
-    if (state.snapshot.lastOutcome?.startsWith("Foul")) return "badge-danger";
-    return "badge-warn";
-  }, [state.snapshot.lastOutcome]);
-
-  const canToss =
-    state.snapshot.sessionStatus === "InProgress" &&
-    state.snapshot.phase === "AwaitingToss";
-  const canBeginSweep =
-    state.snapshot.sessionStatus === "InProgress" &&
-    state.snapshot.phase === "StrikerAirborne";
-  const canTick =
-    state.snapshot.sessionStatus === "InProgress" &&
-    (state.snapshot.phase === "StrikerAirborne" ||
-      state.snapshot.phase === "Sweeping");
-  const canCatch =
-    state.snapshot.sessionStatus === "InProgress" &&
-    state.snapshot.phase === "CatchWindow";
-  const active = state.snapshot.activePlayer;
-
   return (
-    <main className="shell">
-      <section className="stage" aria-label="Nhodo arena">
-        <div className="hud">
-          <span className="pill">
-            Phase: {phaseLabel(state.snapshot.phase)}
-          </span>
-          <span className="pill">Stage: {state.snapshot.stage}</span>
-          <span className="pill">Target: {target}</span>
-          <span className="pill">
-            Active: Player {state.snapshot.activePlayer}
-          </span>
-          <span className="pill">
-            Engine: {engineMode === "wasm" ? "Rust/WASM" : "TS fallback"}
+    <main className="game-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Nhodo home">
+          <span className="brand-mark" aria-hidden="true">N</span>
+          <span>NHODO<small>THE PEBBLE GAME</small></span>
+        </a>
+        <div className="top-meta">
+          <span className="rules-tag">PLAY PROFILE · SCOOP & SWEEP</span>
+          <span className={engine === "wasm" ? "engine-state live" : "engine-state"}>
+            <i /> {engine === "wasm" ? "RUST ENGINE" : engine === "loading" ? "LOADING ENGINE" : "PRACTICE MODE"}
           </span>
         </div>
-        <div className="canvas-wrap">
-          <Arena
-            state={state}
-            sweepEnabled={state.snapshot.phase === "Sweeping"}
-            onSweep={(id) =>
-              applyWasm(
-                { Sweep: { actor: active, pebble_ids: [id] } },
-                (s) => sweepStone(s, id),
-                `Swept pebble ${id}.`,
-              )
-            }
-          />
-        </div>
-      </section>
+      </header>
 
-      <aside className="panel">
-        <p className="eyebrow">Nhodo / playable vertical slice</p>
-        <h1>Play Nhodo</h1>
-        <p className="lead">
-          Toss the striker, sweep pebbles while it is airborne, then catch it.
-          Rules and pebble physics are enforced by the Rust engine (WASM when
-          available; TypeScript fallback for local preview).
-        </p>
+      <section className="game-layout">
+        <div className="play-column">
+          <div className="round-heading">
+            <div>
+              <p className="kicker">THE PLAYING GROUND</p>
+              <h1>Find your <em>rhythm.</em></h1>
+            </div>
+            <div className="stage-mark"><span>STAGE</span><strong>{String(state.stage).padStart(2, "0")}</strong></div>
+          </div>
 
-        <div className="grid">
-          <div className="card">
-            <span className="label">Turn</span>
-            <div className="value">Player {state.snapshot.activePlayer}</div>
-          </div>
-          <div className="card">
-            <span className="label">Swept this turn</span>
-            <div className="value">
-              {state.snapshot.sweptThisTurn} / {target}
-            </div>
-          </div>
-          <div className="card">
-            <span className="label">Catch timer</span>
-            <div className="value">
-              {state.snapshot.ticksUntilCatchWindow} tick(s)
-            </div>
-          </div>
-          <div className="card">
-            <span className="label">Session</span>
-            <div className={`value ${statusTone}`}>
-              {state.snapshot.sessionStatus}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid" style={{ marginTop: 12 }}>
-          {state.players.map((player) => (
-            <div className="card" key={player.id}>
-              <span className="label">{player.name}</span>
-              <div className="value">
-                {bankedByPlayer(state, player.id)} banked
+          <section className={`earth-board ${airborne ? "is-active" : ""}`} aria-label="Nhodo playing ground">
+            <div className="board-grain" />
+            <div className="board-topline"><span>VANA · THE SMALL STONES</span><span>{pitVana.length} IN THE PIT</span></div>
+            <div className="pit-rim">
+              <div className="pit-inner">
+                {pitVana.map((item, index) => (
+                  <button
+                    className={`vana-stone stone-${index % 6} ${canExtract ? "scoopable" : ""}`}
+                    key={item.id}
+                    type="button"
+                    aria-label={`Scoop vana ${item.id + 1}`}
+                    disabled={!canExtract}
+                    onClick={() => dispatch({ Extract: { vana_ids: [item.id] } })}
+                  />
+                ))}
+                {pitVana.length === 0 && <span className="pit-empty">PIT CLEARED</span>}
               </div>
             </div>
-          ))}
+            <div className={`amai-flight ${airborne ? "flying" : ""}`} aria-hidden="true">
+              <span className="amai-stone" />
+              <span className="flight-shadow" />
+            </div>
+            <div className="hand-rest" aria-hidden="true"><span /></div>
+            <div className="board-bottomline">
+              <span>AMAI · THE TOSSING STONE</span>
+              <span>{airborne ? `CATCH IN ${state.ticksUntilCatch}` : "ONE HAND · TWO TOSSES"}</span>
+            </div>
+          </section>
+
+          <div className="stone-zones">
+            <section className="stone-zone held-zone">
+              <div className="zone-heading"><span>01 / IN HAND</span><strong>{heldVana.length}</strong></div>
+              <div className="loose-stones">
+                {heldVana.length ? heldVana.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`vana-stone held-stone stone-${index % 6} ${canChooseBank ? "selectable" : ""} ${selectedBankIds.includes(item.id) ? "chosen" : ""}`}
+                    disabled={!canChooseBank}
+                    aria-pressed={selectedBankIds.includes(item.id)}
+                    aria-label={`Select vana ${item.id + 1} to bank`}
+                    onClick={() => toggleBank(item.id)}
+                  />
+                )) : <span className="zone-empty">Your scooped stones appear here.</span>}
+              </div>
+            </section>
+            <section className="stone-zone bank-zone">
+              <div className="zone-heading"><span>02 / BANKED</span><strong>{bankedVana.length}</strong></div>
+              <div className="loose-stones">
+                {bankedVana.length ? bankedVana.map((item, index) => (
+                  <span key={item.id} className={`vana-stone held-stone stone-${index % 6}`} />
+                )) : <span className="zone-empty">Keep the stones you earn here.</span>}
+              </div>
+            </section>
+          </div>
         </div>
 
-        <div className="row">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              applyWasm(
-                { TossStriker: { actor: active, airtime_ticks: 2 } },
-                (s) => tossStriker(s, 2),
-                "Striker tossed.",
-              )
-            }
-            disabled={!canToss}
-          >
-            Toss striker
-          </button>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() =>
-              applyWasm(
-                { BeginSweep: { actor: active } },
-                (s) => beginSweep(s),
-                "Sweep window open.",
-              )
-            }
-            disabled={!canBeginSweep}
-          >
-            Begin sweep
-          </button>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => {
-              const pebble = state.stones.find((s) => s.group === "PlayArea");
-              if (pebble) {
-                applyWasm(
-                  { Sweep: { actor: active, pebble_ids: [pebble.id] } },
-                  (s) => sweepStone(s, pebble.id),
-                  `Swept pebble ${pebble.id}.`,
-                );
-              }
-            }}
-            disabled={state.snapshot.phase !== "Sweeping"}
-          >
-            Sweep pebble
-          </button>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() =>
-              applyWasm(
-                { AdvanceAirborneTick: { actor: active } },
-                (s) => advanceTick(s),
-                "Tick advanced.",
-              )
-            }
-            disabled={!canTick}
-          >
-            Advance tick
-          </button>
-        </div>
-        <div className="row">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              applyWasm(
-                { CatchStriker: { actor: active, caught: true } },
-                (s) => resolveCatch(s, true),
-                "Catch resolved.",
-              )
-            }
-            disabled={!canCatch}
-          >
-            Catch
-          </button>
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() =>
-              applyWasm(
-                { CatchStriker: { actor: active, caught: false } },
-                (s) => resolveCatch(s, false),
-                "Catch missed.",
-              )
-            }
-            disabled={!canCatch}
-          >
-            Miss catch
-          </button>
-          <button type="button" className="btn secondary" onClick={reset}>
-            New game
-          </button>
-        </div>
+        <aside className="play-panel">
+          <div className="panel-overline"><span>YOUR ROUND</span><span className="live-dot" /></div>
+          <div className="score-line"><div><span className="metric-label">BANK TARGET</span><strong>{state.bankTarget}<small> stones</small></strong></div><div><span className="metric-label">PIT LEFT</span><strong>{state.pitCount}<small> stones</small></strong></div></div>
+          <div className="progress-track"><span style={{ width: `${Math.max(0, Math.min(100, (state.bankedCount / state.startingVana) * 100))}%` }} /></div>
+          <p className="phase-label">{state.phase === "AwaitingSweepToss" || state.phase === "SweepAirborne" || state.phase === "SweepCatch" ? "SWEEP IN" : "SCOOP OUT"}</p>
+          <h2>{state.phase === "SessionComplete" ? "Beautifully played." : state.phase === "ExtractionCatch" || state.phase === "SweepCatch" ? "Catch the amai." : state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss" ? "Ready when you are." : "Keep it moving."}</h2>
+          <p className="phase-copy">{phaseCopy(state.phase)}</p>
 
-        <div className="status" aria-live="polite">
-          <strong>Status:</strong> {state.log[0]?.text}
-        </div>
-        <ul className="log" aria-label="Game log">
-          {state.log.slice(0, 6).map((entry) => (
-            <li key={entry.id}>{entry.text}</li>
-          ))}
-        </ul>
+          <div className="action-area">
+            {(state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss") && (
+              <button className="primary-action" type="button" onClick={() => dispatch({ TossAmai: { airtime_ticks: 8 } })}>
+                <span>↑</span> TOSS THE AMAI
+              </button>
+            )}
+            {canExtract && <div className="instruction-chip"><span className="pulse-dot" /> Tap vana in the pit to scoop them out.</div>}
+            {canChooseBank && (
+              <>
+                <div className="selection-count"><strong>{selectedBankIds.length} / {state.bankTarget}</strong><span>selected to bank</span></div>
+                <button className="primary-action" type="button" disabled={!exactBankSelection} onClick={() => { dispatch({ ReturnAndBank: { banked_ids: selectedBankIds } }); setSelectedBankIds([]); }}>
+                  RETURN THE REST · BANK {state.bankTarget}
+                </button>
+                <p className="microcopy">Choose exactly {state.bankTarget}. Every other held stone goes back into the pit.</p>
+              </>
+            )}
+            {catchReady && (
+              <button className="primary-action catch-action" type="button" onClick={() => dispatch({ CatchAmai: { caught: true } })}>
+                <span>●</span> CATCH THE AMAI
+              </button>
+            )}
+            {state.phase === "SessionComplete" && <button className="primary-action" type="button" onClick={startFreshRound}>PLAY AGAIN</button>}
+            {airborne && <div className="airtime-meter"><span style={{ width: `${(state.ticksUntilCatch / 8) * 100}%` }} /></div>}
+          </div>
 
-        <p className="footer-note">
-          Rules note: Nhodo has regional and household variations. This profile
-          is a labelled development example, not a universal ruleset.{" "}
-          <a href="./docs/">Engineering docs</a> ·{" "}
-          <a href="https://github.com/263titan/Nhodo-Game">Source</a>
-        </p>
-      </aside>
+          <div className="notice" role="status" aria-live="polite">{notice}</div>
+          <div className="round-stats">
+            <div><span>STAGE</span><strong>{state.stage}</strong></div>
+            <div><span>STONES SCOOPED</span><strong>{state.heldCount}</strong></div>
+            <div><span>STAGES CLEARED</span><strong>{state.completedStages}</strong></div>
+          </div>
+          <button className="quiet-reset" type="button" onClick={startFreshRound}>Restart practice round</button>
+        </aside>
+      </section>
+
+      <footer className="game-footer">
+        <span>NHODO · A PLAYABLE INTERPRETATION OF A LIVING TRADITION</span>
+        <span>Rules vary by community. <a href="./docs/nhodo-gameplay-foundation/">Learn about this profile ↗</a></span>
+      </footer>
     </main>
   );
 }

@@ -148,11 +148,11 @@ impl Simulation {
         let damping = (-self.config.linear_damping * micro_dt).exp();
         let config = self.config;
         for _ in 0..microsteps {
-            self.integrate_microstep(micro_dt, damping);
+            self.integrate_microstep(micro_dt, damping, config);
         }
     }
 
-    fn integrate_microstep(&mut self, dt: f32, damping: f32) {
+    fn integrate_microstep(&mut self, dt: f32, damping: f32, config: PhysicsConfig) {
         for stone in &mut self.stones {
             if stone.is_active {
                 stone.position += stone.velocity * dt;
@@ -185,9 +185,9 @@ impl Simulation {
         if min_x > max_x { stone.position.x = (bounds.min.x + bounds.max.x) * 0.5; stone.velocity.x = 0.0; }
         if min_y > max_y { stone.position.y = (bounds.min.y + bounds.max.y) * 0.5; stone.velocity.y = 0.0; }
         if min_x <= max_x && stone.position.x < min_x { stone.position.x = min_x; if stone.velocity.x < 0.0 { stone.velocity.x = -stone.velocity.x * config.restitution; } }
-        if min_x <= max_x && stone.position.x > max_x { stone.position.x = max_x; if stone.velocity.x > 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
+        if min_x <= max_x && stone.position.x > max_x { stone.position.x = max_x; if stone.velocity.x > 0.0 { stone.velocity.x = -stone.velocity.x * config.restitution; } }
         if min_y <= max_y && stone.position.y < min_y { stone.position.y = min_y; if stone.velocity.y < 0.0 { stone.velocity.y = -stone.velocity.y * config.restitution; } }
-        if min_y <= max_y && stone.position.y > max_y { stone.position.y = max_y; if stone.velocity.y > 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
+        if min_y <= max_y && stone.position.y > max_y { stone.position.y = max_y; if stone.velocity.y > 0.0 { stone.velocity.y = -stone.velocity.y * config.restitution; } }
     }
 
     fn solve_collisions(&mut self) {

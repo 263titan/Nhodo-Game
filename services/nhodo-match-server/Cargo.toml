@@ -1,0 +1,15 @@
+[package]
+name = "nhodo-match-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Authoritative HTTP match host for the Nhodo engine."
+
+[dependencies]
+axum = "0.8"
+nhodo-core = { path = "../../crates/nhodo-core" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync"] }
+
+[lints]
+workspace = true

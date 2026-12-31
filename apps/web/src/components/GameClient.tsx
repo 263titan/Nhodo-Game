@@ -27,6 +27,12 @@ type WasmSnapshot = {
 };
 type WasmVana = { id: number; location: RoundState["vana"][number]["location"] };
 
+const tutorialSteps = [
+  { title: "Scoop out", body: "Lift amai. While it is airborne, gather vana from the pit with the same hand." },
+  { title: "Catch amai", body: "Keep your eye on the heavy stone and close your hand around it before it falls." },
+  { title: "Sweep in and bank", body: "Toss again, return the loose vana, and leave exactly the stage target outside." },
+] as const;
+
 function readWasm(session: WasmNhodoRoundHandle, previous: RoundState): RoundState {
   const snapshot = JSON.parse(session.snapshot_json()) as WasmSnapshot;
   const vana = JSON.parse(session.vana_json()) as WasmVana[];
@@ -72,6 +78,8 @@ export function GameClient() {
   const [state, setState] = useState<RoundState>(() => createRound(12));
   const [selectedBankIds, setSelectedBankIds] = useState<number[]>([]);
   const [airtimeTicks, setAirtimeTicks] = useState(8);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState(0);
   const [notice, setNotice] = useState("Amai ready. Your first scoop starts the round.");
   const [engine, setEngine] = useState<"loading" | "wasm" | "typescript">("loading");
   const wasmRef = useRef<WasmNhodoRoundHandle | null>(null);
@@ -120,18 +128,18 @@ export function GameClient() {
   }, []);
 
   useEffect(() => {
-    if (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne") return;
+    if (tutorialOpen || (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne")) return;
     const timer = window.setTimeout(() => dispatch("AdvanceAirborneTick"), 420);
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.ticksUntilCatch, dispatch]);
+  }, [state.phase, state.ticksUntilCatch, dispatch, tutorialOpen]);
 
   useEffect(() => {
-    if (state.phase !== "ExtractionCatch" && state.phase !== "SweepCatch") return;
+    if (tutorialOpen || (state.phase !== "ExtractionCatch" && state.phase !== "SweepCatch")) return;
     const timer = window.setTimeout(() => {
       dispatch({ CatchAmai: { caught: false } });
     }, 1100);
     return () => window.clearTimeout(timer);
-  }, [state.phase, dispatch]);
+  }, [state.phase, dispatch, tutorialOpen]);
 
   useEffect(() => {
     if (state.lastFoul) setNotice(foulCopy(state.lastFoul));
@@ -145,6 +153,20 @@ export function GameClient() {
   const canChooseBank = state.phase === "SweepAirborne";
   const exactBankSelection = selectedBankIds.length === state.bankTarget;
   const catchReady = state.phase === "ExtractionCatch" || state.phase === "SweepCatch";
+
+  const demoPhase: RoundState["phase"] = tutorialStep === 0
+    ? "ExtractionAirborne"
+    : tutorialStep === 1
+      ? "ExtractionCatch"
+      : "SweepAirborne";
+  const demoVana = useMemo<RoundState["vana"]>(() => {
+    const heldCount = tutorialStep === 2 ? 3 : 2;
+    return Array.from({ length: 12 }, (_, id) => ({
+      id,
+      location: id >= 12 - heldCount ? "Held" : "Pit",
+    }));
+  }, [tutorialStep]);
+  const demoSelectedBankIds = tutorialStep === 2 ? [11] : [];
 
   function toss(airtime: number) {
     setAirtimeTicks(airtime);
@@ -202,25 +224,41 @@ export function GameClient() {
 
           <section className="earth-board scene-board" aria-label="Nhodo playing ground">
             <NhodoScene
-              phase={state.phase}
-              airtimeTicks={airtimeTicks}
-              vana={state.vana}
-              selectedBankIds={selectedBankIds}
-              onToss={toss}
-              onExtract={(id) => dispatch({ Extract: { vana_ids: [id] } })}
-              onSelectBank={toggleBank}
+              phase={tutorialOpen ? demoPhase : state.phase}
+              airtimeTicks={tutorialOpen ? 8 : airtimeTicks}
+              vana={tutorialOpen ? demoVana : state.vana}
+              selectedBankIds={tutorialOpen ? demoSelectedBankIds : selectedBankIds}
+              onToss={tutorialOpen ? () => undefined : toss}
+              onExtract={tutorialOpen ? () => undefined : (id) => dispatch({ Extract: { vana_ids: [id] } })}
+              onSelectBank={tutorialOpen ? () => undefined : toggleBank}
+              tutorialMode={tutorialOpen}
             />
-            <div className="board-topline"><span>VANA · THE SMALL STONES</span><span>{pitVana.length} IN THE PIT</span></div>
-            <div className="board-bottomline"><span>AMAI · THE TOSSING STONE</span><span>{airborne ? `CATCH IN ${state.ticksUntilCatch}` : "ONE HAND · TWO TOSSES"}</span></div>
+            <div className="board-topline"><span>VANA · THE SMALL STONES</span><span>{tutorialOpen ? demoVana.filter((item) => item.location === "Pit").length : pitVana.length} IN THE PIT</span></div>
+            <div className="board-bottomline"><span>AMAI · THE TOSSING STONE</span><span>{tutorialOpen ? "DEMONSTRATION · LIVE ROUND PAUSED" : airborne ? `CATCH IN ${state.ticksUntilCatch}` : "ONE HAND · TWO TOSSES"}</span></div>
           </section>
-          <details className="tutorial-card">
-            <summary>Learn the two-toss rhythm</summary>
-            <ol>
-              <li><strong>Scoop out:</strong> toss amai, gather vana from the pit, then catch with the same hand.</li>
-              <li><strong>Sweep in:</strong> toss again, return the other vana and leave exactly the stage target banked.</li>
-              <li><strong>Keep the rhythm:</strong> clear the pit to move to the next stage.</li>
-            </ol>
-          </details>
+          <section className="tutorial-card" aria-label="Animated Nhodo demonstrations">
+            {!tutorialOpen ? (
+              <button className="tutorial-trigger" type="button" onClick={() => { setTutorialStep(0); setTutorialOpen(true); }}>
+                <span>Learn the two-toss rhythm</span><span aria-hidden="true">↗</span>
+              </button>
+            ) : (
+              <>
+                <div className="tutorial-overline">
+                  <span>SCENE DEMONSTRATION · {String(tutorialStep + 1).padStart(2, "0")} / 03</span>
+                  <button type="button" onClick={() => setTutorialOpen(false)}>CLOSE ×</button>
+                </div>
+                <h3>{tutorialSteps[tutorialStep].title}</h3>
+                <p>{tutorialSteps[tutorialStep].body}</p>
+                <div className="tutorial-progress" aria-hidden="true">
+                  <span style={{ width: `${((tutorialStep + 1) / 3) * 100}%` }} />
+                </div>
+                <div className="tutorial-controls">
+                  <button type="button" onClick={() => setTutorialStep((step) => (step + 2) % 3)}>← BACK</button>
+                  <button type="button" onClick={() => setTutorialStep((step) => (step + 1) % 3)}>NEXT DEMONSTRATION →</button>
+                </div>
+              </>
+            )}
+          </section>
 
           <div className="stone-zones">
             <section className="stone-zone pit-zone">

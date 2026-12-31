@@ -1,0 +1,94 @@
+name: Build and publish release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ubuntu-latest
+          - platform: macos-aarch64
+            os: macos-latest
+          - platform: windows-x86_64
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify release tag matches crate version
+        shell: bash
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="${TAG#v}"
+          VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' crates/nhodo-core/Cargo.toml | head -n1)
+          test "$TAG" = "$VERSION" || { echo "Tag $TAG does not match crate version $VERSION"; exit 1; }
+      - name: Test and build optimized engine
+        run: |
+          cargo test --workspace --all-features
+          cargo build --release --workspace
+      - name: Package crate
+        run: cargo package -p nhodo-core --no-verify
+      - name: Assemble platform package
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/package/nhodo-core-*.crate dist/
+          cp README.md dist/
+          cp -R docs dist/docs
+          cp target/release/*nhodo_core* dist/ 2>/dev/null || true
+          tar -czf "nhodo-engine-${{ matrix.platform }}-${{ github.event.inputs.tag || github.ref_name }}.tar.gz" -C dist .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nhodo-engine-${{ matrix.platform }}
+          path: nhodo-engine-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+      - name: Create source archive
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          git archive --format=tar.gz --prefix="nhodo-game-${TAG}/" -o "release-assets/nhodo-game-source-${TAG}.tar.gz" HEAD
+          find release-assets -type f -print0 | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS
+      - name: Attest release assets
+        uses: actions/attest@v4
+        with:
+          subject-path: release-assets/**/*
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release create "$TAG" release-assets/* --verify-tag --generate-notes --title "Nhodo Game $TAG"

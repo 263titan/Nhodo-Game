@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
       - name: Resolve workspace dependencies
@@ -30,7 +32,10 @@ jobs:
       - name: Verify RSA dependency resolution
         run: cargo tree -i rsa --target all || true
       - name: Commit refreshed lockfile
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          gh auth setup-git
           if git diff --quiet -- Cargo.lock; then
             echo "Cargo.lock is already current."
             exit 0

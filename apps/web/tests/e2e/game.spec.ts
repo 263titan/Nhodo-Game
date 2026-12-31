@@ -48,12 +48,12 @@ test("mobile player can clear the complete first stage", async ({ page }) => {
 
   for (let sweep = 0; sweep < 12; sweep += 1) {
     await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-    await page.getByRole("button", { name: /^Scoop vana \\d+$/ }).first().click();
+    await page.getByRole("button", { name: /^Scoop vana \d+$/ }).first().click();
     await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
 
     await expect(page.getByRole("heading", { name: "Ready when you are." })).toBeVisible();
     await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-    await page.getByRole("button", { name: /^Select vana \\d+ to bank$/ }).first().click();
+    await page.getByRole("button", { name: /^Select vana \d+ to bank$/ }).first().click();
     await page.getByRole("button", { name: /RETURN THE REST · BANK 1/ }).click();
     await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
   }

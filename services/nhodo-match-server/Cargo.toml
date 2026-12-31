@@ -12,5 +12,9 @@ nhodo-core = { path = "../../crates/nhodo-core" }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync"] }
 
+[dev-dependencies]
+serde_json = "1"
+tower = { version = "0.5", features = ["util"] }
+
 [lints]
 workspace = true

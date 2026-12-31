@@ -95,10 +95,24 @@ impl Simulation {
     }
 
     pub fn stones(&self) -> &[Stone] { &self.stones }
-    pub fn add_stone(&mut self, stone: Stone) { self.stones.push(stone); }
+    pub fn add_stone(&mut self, stone: Stone) { let _ = self.try_add_stone(stone); }
+
+    /// Adds a finite, uniquely identified stone. Invalid or duplicate stones are rejected.
+    pub fn try_add_stone(&mut self, mut stone: Stone) -> bool {
+        if !stone.position.x.is_finite() || !stone.position.y.is_finite()
+            || !stone.velocity.x.is_finite() || !stone.velocity.y.is_finite()
+            || !stone.radius.is_finite() || stone.radius <= 0.0
+            || self.stones.iter().any(|existing| existing.id == stone.id) {
+            return false;
+        }
+        stone.radius = stone.radius.max(0.001);
+        self.stones.push(stone);
+        true
+    }
 
     /// Applies a swipe-derived velocity impulse to an active stone.
     pub fn apply_impulse(&mut self, id: StoneId, impulse: Vec2) -> bool {
+        if !impulse.x.is_finite() || !impulse.y.is_finite() { return false; }
         if let Some(stone) = self.stones.iter_mut().find(|s| s.id == id && s.is_active) {
             stone.velocity += impulse;
             true
@@ -168,10 +182,12 @@ impl Simulation {
         let max_x = bounds.max.x - stone.radius;
         let min_y = bounds.min.y + stone.radius;
         let max_y = bounds.max.y - stone.radius;
-        if stone.position.x < min_x { stone.position.x = min_x; if stone.velocity.x < 0.0 { stone.velocity.x = -stone.velocity.x * config.restitution; } }
-        if stone.position.x > max_x { stone.position.x = max_x; if stone.velocity.x > 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
-        if stone.position.y < min_y { stone.position.y = min_y; if stone.velocity.y < 0.0 { stone.velocity.y = -stone.velocity.y * config.restitution; } }
-        if stone.position.y > max_y { stone.position.y = max_y; if stone.velocity.y > 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
+        if min_x > max_x { stone.position.x = (bounds.min.x + bounds.max.x) * 0.5; stone.velocity.x = 0.0; }
+        if min_y > max_y { stone.position.y = (bounds.min.y + bounds.max.y) * 0.5; stone.velocity.y = 0.0; }
+        if min_x <= max_x && stone.position.x < min_x { stone.position.x = min_x; if stone.velocity.x < 0.0 { stone.velocity.x = -stone.velocity.x * config.restitution; } }
+        if min_x <= max_x && stone.position.x > max_x { stone.position.x = max_x; if stone.velocity.x > 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
+        if min_y <= max_y && stone.position.y < min_y { stone.position.y = min_y; if stone.velocity.y < 0.0 { stone.velocity.y = -stone.velocity.y * config.restitution; } }
+        if min_y <= max_y && stone.position.y > max_y { stone.position.y = max_y; if stone.velocity.y > 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
     }
 
     fn solve_collisions(&mut self) {
@@ -267,6 +283,23 @@ mod tests {
         for _ in 0..12 { sim.advance(1.0 / 120.0); }
         assert_eq!(sim.stones()[0].id, StoneId(44));
         assert!(!sim.stones()[0].is_active);
+        assert_eq!(sim.stones()[0].velocity, Vec2::ZERO);
+    }
+
+    #[test]
+    fn duplicate_ids_and_non_finite_stones_are_rejected() {
+        let mut sim = Simulation::default();
+        assert!(sim.try_add_stone(Stone::new(StoneId(3), Vec2::ZERO, 0.1)));
+        assert!(!sim.try_add_stone(Stone::new(StoneId(3), Vec2::new(1.0, 0.0), 0.1)));
+        assert!(!sim.try_add_stone(Stone { id: StoneId(4), position: Vec2::new(f32::NAN, 0.0), velocity: Vec2::ZERO, radius: 0.1, is_active: true }));
+        assert_eq!(sim.stones().len(), 1);
+    }
+
+    #[test]
+    fn non_finite_impulses_are_rejected() {
+        let mut sim = Simulation::default();
+        sim.add_stone(Stone::new(StoneId(1), Vec2::ZERO, 0.1));
+        assert!(!sim.apply_impulse(StoneId(1), Vec2::new(f32::NAN, 0.0)));
         assert_eq!(sim.stones()[0].velocity, Vec2::ZERO);
     }
 

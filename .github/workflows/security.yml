@@ -28,13 +28,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           lookup-only: true
-      - name: Generate dependency lockfile
-        run: cargo generate-lockfile
       - name: Install dependency security tools
         run: |
           cargo install cargo-audit --locked
           cargo install cargo-deny --locked
       - name: Audit known vulnerabilities
-        run: cargo audit
+        run: cargo audit --locked
       - name: Check dependency policy
-        run: cargo deny check
+        run: cargo deny --locked check

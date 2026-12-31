@@ -51,15 +51,15 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --all-features
+        run: cargo test --workspace --all-features --locked
       - name: Documentation
-        run: cargo doc --workspace --no-deps
+        run: cargo doc --workspace --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
       - name: Package validation
-        run: cargo package -p nhodo-core --no-verify
+        run: cargo package -p nhodo-core --locked --no-verify
 
   wasm:
     name: WebAssembly compile check
@@ -74,4 +74,4 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Compile engine for WebAssembly
-        run: cargo build --release --target wasm32-unknown-unknown -p nhodo-core
+        run: cargo build --release --target wasm32-unknown-unknown -p nhodo-core --locked

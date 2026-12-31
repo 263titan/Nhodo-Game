@@ -50,10 +50,10 @@ jobs:
           }
       - name: Test and build optimized engine
         run: |
-          cargo test --workspace --all-features
-          cargo build --release --workspace
+          cargo test --workspace --all-features --locked
+          cargo build --release --workspace --locked
       - name: Package crate
-        run: cargo package -p nhodo-core --no-verify
+        run: cargo package -p nhodo-core --locked --no-verify
       - name: Assemble platform package
         shell: bash
         run: |

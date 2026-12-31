@@ -1,6 +1,10 @@
 export type PlayerId = number;
 export type Phase =
-  "AwaitingToss" | "StrikerAirborne" | "Sweeping" | "CatchWindow" | "Resolved";
+  | "AwaitingToss"
+  | "StrikerAirborne"
+  | "Sweeping"
+  | "CatchWindow"
+  | "Resolved";
 export type StoneGroup = "PlayArea" | "Swept" | "Banked";
 
 export interface Stone {

@@ -21,6 +21,53 @@ pub struct AuthoritativeCommand {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+
+/// Server-side command coordinator. The transport must authenticate the connection and
+/// supply the authenticated player identity; a command's actor field is never trusted alone.
+#[derive(Debug, Clone)]
+pub struct MatchAuthority {
+    session: GameSession,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthoritativeUpdate {
+    pub accepted_sequence: u64,
+    pub events: Vec<crate::game::GameEvent>,
+    pub snapshot: crate::game::TurnSnapshot,
+}
+
+impl MatchAuthority {
+    pub fn new(session: GameSession) -> Self { Self { session } }
+
+    pub fn session(&self) -> &GameSession { &self.session }
+
+    pub fn apply(
+        &mut self,
+        authenticated_player: PlayerId,
+        command: AuthoritativeCommand,
+    ) -> Result<AuthoritativeUpdate, ReplayError> {
+        if command.actor != authenticated_player {
+            return Err(ReplayError::Engine(GameError::ActorMismatch));
+        }
+        let accepted_sequence = command.sequence;
+        let events = self.session.apply_authoritative(
+            command.sequence,
+            command.expected_stage,
+            authenticated_player,
+            command.action,
+        )?;
+        Ok(AuthoritativeUpdate {
+            accepted_sequence,
+            events,
+            snapshot: self.session.snapshot().clone(),
+        })
+    }
+
+    pub fn export_replay(&self) -> Result<ReplayEnvelope, ReplayError> {
+        ReplayEnvelope::from_session(&self.session)
+    }
+}
+
 pub struct ReplayEnvelope {
     pub format_version: u32,
     pub engine_version: String,
@@ -114,6 +161,30 @@ mod tests {
     use super::*;
     use crate::game::{GameAction, Player, PlayerId};
     use crate::rules::development_profile;
+
+    #[test]
+    fn match_authority_binds_commands_to_authenticated_players() {
+        let players = vec![
+            Player { id: PlayerId(1), display_name: "A".into() },
+            Player { id: PlayerId(2), display_name: "B".into() },
+        ];
+        let session = GameSession::new(development_profile(), players).unwrap();
+        let mut authority = MatchAuthority::new(session);
+        let spoofed = AuthoritativeCommand {
+            sequence: 0,
+            expected_stage: 1,
+            actor: PlayerId(2),
+            action: GameAction::TossStriker { actor: PlayerId(2), airtime_ticks: 2 },
+        };
+        assert_eq!(authority.apply(PlayerId(1), spoofed), Err(ReplayError::Engine(GameError::ActorMismatch)));
+        let valid = AuthoritativeCommand {
+            sequence: 0,
+            expected_stage: 1,
+            actor: PlayerId(1),
+            action: GameAction::TossStriker { actor: PlayerId(1), airtime_ticks: 2 },
+        };
+        assert!(authority.apply(PlayerId(1), valid).is_ok());
+    }
 
     #[test]
     fn replay_json_round_trip_is_deterministic() {

@@ -145,7 +145,7 @@ export function GameClient() {
     if (tutorialOpen || (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne")) return;
     const timer = window.setTimeout(() => dispatch("AdvanceAirborneTick"), 420);
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.ticksUntilCatch, dispatch, tutorialOpen]);
+  }, [state.phase, dispatch, tutorialOpen]);
 
   useEffect(() => {
     if (tutorialOpen || (state.phase !== "ExtractionCatch" && state.phase !== "SweepCatch")) return;

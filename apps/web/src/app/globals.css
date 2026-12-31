@@ -757,6 +757,7 @@ button.vana-stone.scoopable:hover {
   .game-shell {
     padding: 0 15px;
   }
+
   .game-layout {
     display: flex;
     flex-direction: column;
@@ -771,9 +772,11 @@ button.vana-stone.scoopable:hover {
   .round-heading h1 {
     font-size: 39px;
   }
+
   .earth-board {
     min-height: 440px;
   }
+
   .pit-rim {
     width: min(82%, 350px);
     top: 48%;

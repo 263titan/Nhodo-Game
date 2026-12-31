@@ -85,8 +85,8 @@ impl Simulation {
     pub fn new(config: PhysicsConfig) -> Self {
         let config = PhysicsConfig {
             fixed_dt: if config.fixed_dt.is_finite() { config.fixed_dt.max(0.001) } else { 1.0 / 120.0 },
-            linear_damping: config.linear_damping.max(0.0),
-            restitution: config.restitution.clamp(0.0, 1.0),
+            linear_damping: if config.linear_damping.is_finite() { config.linear_damping.max(0.0) } else { 2.8 },
+            restitution: if config.restitution.is_finite() { config.restitution.clamp(0.0, 1.0) } else { 0.42 },
             max_substeps: config.max_substeps.max(1),
             bounds: config.bounds.filter(|bounds| bounds.is_valid()),
             pit: config.pit.filter(|pit| pit.is_valid()),
@@ -129,9 +129,10 @@ impl Simulation {
         let max_speed = self.stones.iter().filter(|stone| stone.is_active).map(|stone| stone.velocity.length()).fold(0.0_f32, f32::max);
         let min_diameter = self.stones.iter().filter(|stone| stone.is_active).map(|stone| stone.radius * 2.0).fold(f32::INFINITY, f32::min);
         let safe_distance = if min_diameter.is_finite() { (min_diameter * 0.45).max(0.005) } else { 1.0 };
-        let microsteps = ((max_speed * dt / safe_distance).ceil() as u32).clamp(1, 16);
+        let microsteps = ((max_speed * dt / safe_distance).ceil() as u32).clamp(1, 64);
         let micro_dt = dt / microsteps as f32;
         let damping = (-self.config.linear_damping * micro_dt).exp();
+        let config = self.config;
         for _ in 0..microsteps {
             self.integrate_microstep(micro_dt, damping);
         }
@@ -141,8 +142,8 @@ impl Simulation {
         for stone in &mut self.stones {
             if stone.is_active {
                 stone.position += stone.velocity * dt;
-                self.resolve_boundary(stone);
-                self.resolve_pit(stone);
+                Self::resolve_boundary(config, stone);
+                Self::resolve_pit(config, stone);
                 stone.velocity = stone.velocity * damping;
                 if stone.velocity.length_squared() < 1.0e-6 { stone.velocity = Vec2::ZERO; }
             }
@@ -150,8 +151,8 @@ impl Simulation {
         self.solve_collisions();
     }
 
-    fn resolve_pit(&self, stone: &mut Stone) {
-        let Some(pit) = self.config.pit else { return; };
+    fn resolve_pit(config: PhysicsConfig, stone: &mut Stone) {
+        let Some(pit) = config.pit else { return; };
         let offset = stone.position - pit.center;
         let capture_radius = (pit.radius - stone.radius).max(0.0);
         if offset.length_squared() <= capture_radius * capture_radius {
@@ -161,15 +162,15 @@ impl Simulation {
         }
     }
 
-    fn resolve_boundary(&self, stone: &mut Stone) {
-        let Some(bounds) = self.config.bounds else { return; };
+    fn resolve_boundary(config: PhysicsConfig, stone: &mut Stone) {
+        let Some(bounds) = config.bounds else { return; };
         let min_x = bounds.min.x + stone.radius;
         let max_x = bounds.max.x - stone.radius;
         let min_y = bounds.min.y + stone.radius;
         let max_y = bounds.max.y - stone.radius;
-        if stone.position.x < min_x { stone.position.x = min_x; if stone.velocity.x < 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
+        if stone.position.x < min_x { stone.position.x = min_x; if stone.velocity.x < 0.0 { stone.velocity.x = -stone.velocity.x * config.restitution; } }
         if stone.position.x > max_x { stone.position.x = max_x; if stone.velocity.x > 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
-        if stone.position.y < min_y { stone.position.y = min_y; if stone.velocity.y < 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
+        if stone.position.y < min_y { stone.position.y = min_y; if stone.velocity.y < 0.0 { stone.velocity.y = -stone.velocity.y * config.restitution; } }
         if stone.position.y > max_y { stone.position.y = max_y; if stone.velocity.y > 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
     }
 

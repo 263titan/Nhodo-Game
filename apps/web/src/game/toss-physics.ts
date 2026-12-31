@@ -40,7 +40,10 @@ export function sampleAmaiFlight(airtimeTicks: number, elapsedSeconds: number): 
   const progress = Number.isFinite(elapsedSeconds)
     ? Math.max(0, Math.min(1, elapsedSeconds / duration))
     : 0;
-  const peakHeight = 0.95 + Math.max(MIN_AIRTIME_TICKS, Math.min(MAX_AIRTIME_TICKS, airtimeTicks)) * 0.12;
+  const ticks = Number.isFinite(airtimeTicks)
+    ? Math.max(MIN_AIRTIME_TICKS, Math.min(MAX_AIRTIME_TICKS, Math.round(airtimeTicks)))
+    : MIN_AIRTIME_TICKS;
+  const peakHeight = 0.95 + ticks * 0.12;
   const landingProgress = Math.max(0, Math.min(1, (progress - 0.78) / 0.22));
   const landingWeight = landingProgress * landingProgress * (3 - 2 * landingProgress);
   return {

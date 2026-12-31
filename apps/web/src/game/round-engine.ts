@@ -105,7 +105,7 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
     if (!sweepIn && state.phase !== "AwaitingExtractionToss") throw new Error("Wrong phase for toss.");
     const ticks = action.TossAmai.airtime_ticks;
     if (!Number.isInteger(ticks) || ticks < 1) throw new Error("Invalid amai airtime.");
-    return { ...state, phase: sweepIn ? "SweepAirborne" : "ExtractionAirborne", ticksUntilCatch: ticks };
+    return { ...state, phase: sweepIn ? "SweepAirborne" : "ExtractionAirborne", ticksUntilCatch: ticks, lastFoul: null };
   }
   if ("Extract" in action) {
     if (state.phase !== "ExtractionAirborne") throw new Error("Extraction is only allowed while amai is airborne.");

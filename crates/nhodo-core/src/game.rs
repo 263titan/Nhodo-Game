@@ -285,6 +285,31 @@ mod tests {
         assert_eq!(g.banked_count_for(PlayerId(7)), 2);
     }
 
+    #[test]
+    fn insufficient_sweep_is_a_foul_and_does_not_bank_pebbles() {
+        let mut game = GameSession::new(development_profile(), players()).unwrap();
+        game.apply(GameAction::TossStriker { actor: PlayerId(7), airtime_ticks: 1 }).unwrap();
+        game.apply(GameAction::BeginSweep { actor: PlayerId(7) }).unwrap();
+        game.apply(GameAction::AdvanceAirborneTick { actor: PlayerId(7) }).unwrap();
+        let events = game.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
+        assert!(events.contains(&GameEvent::FoulCommitted {
+            player: PlayerId(7),
+            outcome: TurnOutcome::FoulInsufficientSweep,
+        }));
+        assert_eq!(game.pebble_count(PebbleGroup::Banked), 0);
+        assert_eq!(game.pebble_count(PebbleGroup::PlayArea), 12);
+        assert_eq!(game.snapshot().active_player, PlayerId(9));
+    }
+
+    #[test]
+    fn invalid_actions_do_not_advance_history_or_mutate_phase() {
+        let mut game = GameSession::new(development_profile(), players()).unwrap();
+        let before = game.snapshot().clone();
+        assert_eq!(game.apply(GameAction::TossStriker { actor: PlayerId(7), airtime_ticks: 0 }), Err(GameError::InvalidAirtime));
+        assert_eq!(game.snapshot(), &before);
+        assert!(game.history().is_empty());
+    }
+
     #[test] fn foul_rotates_player_and_restores_swept_pebbles() {
         let mut g = GameSession::new(development_profile(), players()).unwrap();
         begin(&mut g, PlayerId(7), vec![0]);

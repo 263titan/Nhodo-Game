@@ -52,14 +52,18 @@ function Pebble({ item, index, held, selected, interactive, onSelect }: {
   );
 }
 
-function MovingHand({ phase }: { phase: RoundPhase }) {
+function MovingHand({ target }: { target: React.MutableRefObject<THREE.Vector3> }) {
   const hand = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  const previous = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
+  useFrame((_, delta) => {
     if (!hand.current) return;
-    const active = phase === "ExtractionAirborne" || phase === "SweepAirborne";
-    const progress = active ? (Math.sin(clock.elapsedTime * 2.1) + 1) / 2 : 0;
-    hand.current.position.set(1.05 - progress * 0.92, 0.55 + progress * 0.04, 1.48 - progress * 0.78);
-    hand.current.rotation.z = -0.22 + progress * 0.18;
+    const position = hand.current.position;
+    const velocityX = target.current.x - previous.current.x;
+    const velocityZ = target.current.z - previous.current.z;
+    position.lerp(target.current, 1 - Math.exp(-delta * 15));
+    hand.current.rotation.z = THREE.MathUtils.clamp(-0.22 - velocityX * 0.16, -0.48, 0.12);
+    hand.current.rotation.x = THREE.MathUtils.clamp(velocityZ * 0.12, -0.18, 0.18);
+    previous.current.copy(target.current);
   });
   return (
     <group ref={hand} position={[1.05, 0.55, 1.48]} rotation={[0, 0, -0.22]}>
@@ -105,6 +109,7 @@ function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: num
 
 function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, onExtract, onSelectBank }: Props) {
   const gestureStart = useRef<number | null>(null);
+  const handTarget = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
   const airborne = phase === "ExtractionAirborne" || phase === "SweepAirborne";
   const canExtract = phase === "ExtractionAirborne";
   const canBank = phase === "SweepAirborne";
@@ -115,6 +120,13 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
     if (!tossPhase) return;
     event.stopPropagation();
     gestureStart.current = event.nativeEvent.clientY;
+  };
+  const moveHand = (event: ThreeEvent<PointerEvent>) => {
+    handTarget.current.set(
+      THREE.MathUtils.clamp(event.point.x, -2.05, 2.05),
+      0.55,
+      THREE.MathUtils.clamp(event.point.z, -1.65, 1.65),
+    );
   };
   const release = (event: ThreeEvent<PointerEvent>) => {
     if (gestureStart.current === null || !tossPhase) return;
@@ -150,14 +162,14 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
           <torusGeometry args={[1.44, 0.14, 16, 80]} />
           <meshStandardMaterial color="#b18b5f" roughness={0.9} />
         </mesh>
-        <mesh position={[0, 0.43, 0]} rotation={[-Math.PI / 2, 0, 0]} onPointerDown={begin} onPointerUp={release}>
+        <mesh position={[0, 0.43, 0]} rotation={[-Math.PI / 2, 0, 0]} onPointerDown={begin} onPointerMove={moveHand} onPointerUp={release}>
           <planeGeometry args={[5.45, 4.45]} />
           <meshBasicMaterial transparent opacity={0} />
         </mesh>
         {pit.map((item, index) => <Pebble key={item.id} item={item} index={index} held={false} selected={false} interactive={canExtract} onSelect={() => onExtract(item.id)} />)}
         {held.map((item, index) => <Pebble key={item.id} item={item} index={index} held selected={selectedBankIds.includes(item.id)} interactive={canBank} onSelect={() => onSelectBank(item.id)} />)}
         <Amai airborne={airborne} airtimeTicks={airtimeTicks} />
-        <MovingHand phase={phase} />
+        <MovingHand target={handTarget} />
       </group>
       <ContactShadows position={[0, -0.16, 0]} opacity={0.42} scale={7} blur={2.5} far={3} />
     </>

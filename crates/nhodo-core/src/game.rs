@@ -139,7 +139,7 @@ impl GameSession {
         let player = self.snapshot.active_player;
         let completed_stage = self.snapshot.stage;
         let mut events = vec![GameEvent::TurnSucceeded { player, stage: completed_stage }];
-        if self.profile.max_stages.is_some_and(|limit| completed_stage >= limit) {
+        if self.profile.max_stages.is_some_and(|limit| completed_stage >= limit) || self.pebble_count(PebbleGroup::PlayArea) == 0 {
             self.snapshot.session_status = SessionStatus::Completed;
             events.push(GameEvent::SessionCompleted);
             return events;

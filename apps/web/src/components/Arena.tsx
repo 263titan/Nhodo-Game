@@ -5,25 +5,11 @@ import { Canvas } from "@react-three/fiber";
 import { useMemo } from "react";
 import type { GameState } from "@/game/engine";
 
-function Pebble({
-  x,
-  z,
-  color,
-  active = true,
-}: {
-  x: number;
-  z: number;
-  color: string;
-  active?: boolean;
-}) {
+function Pebble({ x, z, color, active = true }: { x: number; z: number; color: string; active?: boolean }) {
   return (
     <mesh position={[x, 0.18, z]} castShadow receiveShadow>
       <dodecahedronGeometry args={[0.18, 0]} />
-      <meshStandardMaterial
-        color={active ? color : "#4a3d32"}
-        roughness={0.85}
-        metalness={0.05}
-      />
+      <meshStandardMaterial color={active ? color : "#4a3d32"} roughness={0.85} metalness={0.05} />
     </mesh>
   );
 }
@@ -35,27 +21,13 @@ function Striker({ phase }: { phase: GameState["snapshot"]["phase"] }) {
     <group position={[x, y, 1.8]}>
       <mesh castShadow>
         <sphereGeometry args={[0.24, 24, 24]} />
-        <meshStandardMaterial
-          color="#f0d6a8"
-          roughness={0.35}
-          metalness={0.15}
-          emissive="#6a4a20"
-          emissiveIntensity={0.15}
-        />
+        <meshStandardMaterial color="#f0d6a8" roughness={0.35} metalness={0.15} emissive="#6a4a20" emissiveIntensity={0.15} />
       </mesh>
     </group>
   );
 }
 
-export function Arena({
-  state,
-  sweepEnabled,
-  onSweep,
-}: {
-  state: GameState;
-  sweepEnabled: boolean;
-  onSweep: (id: number) => void;
-}) {
+export function Arena({ state, sweepEnabled, onSweep }: { state: GameState; sweepEnabled: boolean; onSweep: (id: number) => void }) {
   const playStones = state.stones.filter((stone) => stone.group === "PlayArea");
   const sweptStones = state.stones.filter((stone) => stone.group === "Swept");
   const bankedStones = state.stones.filter((stone) => stone.group === "Banked");
@@ -75,15 +47,8 @@ export function Arena({
       <color attach="background" args={["#87a6bf"]} />
       <fog attach="fog" args={["#87a6bf", 8, 18]} />
       <ambientLight intensity={0.7} />
-      <directionalLight
-        position={[4, 8, 3]}
-        intensity={1.4}
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-      />
+      <directionalLight position={[4, 8, 3]} intensity={1.4} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
       <hemisphereLight args={["#dceeff", "#6a4e34", 0.35]} />
-
       <group position={[0, 0, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <circleGeometry args={[4.2, 64]} />
@@ -98,7 +63,6 @@ export function Arena({
           <meshStandardMaterial color="#5b422b" roughness={1} />
         </mesh>
       </group>
-
       {playStones.map((stone) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes use pointer events, not DOM semantics.
         <mesh
@@ -119,21 +83,12 @@ export function Arena({
           }}
         >
           <dodecahedronGeometry args={[0.18, 0]} />
-          <meshStandardMaterial
-            color="#7a6a5a"
-            roughness={0.85}
-            metalness={0.05}
-          />
+          <meshStandardMaterial color="#7a6a5a" roughness={0.85} metalness={0.05} />
         </mesh>
       ))}
 
       {sweptStones.map((stone, i) => (
-        <Pebble
-          key={stone.id}
-          x={2.2 + (i % 4) * 0.35}
-          z={1.2 + Math.floor(i / 4) * 0.35}
-          color="#d89b4a"
-        />
+        <Pebble key={stone.id} x={2.2 + (i % 4) * 0.35} z={1.2 + Math.floor(i / 4) * 0.35} color="#d89b4a" />
       ))}
 
       {bankedLayout.map((stone) => (
@@ -141,12 +96,7 @@ export function Arena({
       ))}
 
       <Striker phase={state.snapshot.phase} />
-      <OrbitControls
-        enablePan={false}
-        minDistance={5}
-        maxDistance={10}
-        maxPolarAngle={Math.PI / 2.2}
-      />
+      <OrbitControls enablePan={false} minDistance={5} maxDistance={10} maxPolarAngle={Math.PI / 2.2} />
     </Canvas>
   );
 }

@@ -12,7 +12,7 @@ Do not publish a production release while the crate is marked `UNLICENSED`. Sele
 
 ## Creating a release
 
-1. Merge changes to `main) after all required quality and security checks pass.
+1. Merge changes to `main` after all required quality and security checks pass.
 2. Update the crate version and changelog/release notes.
 3. Confirm the rules profile and replay format compatibility.
 4. Create and push an annotated tag such as `v0.2.0`.
@@ -27,4 +27,4 @@ CI artifacts are temporary diagnostic/build outputs. Release assets are versione
 
 ## GitHub Pages
 
-The Pages workflow publishes the static project documentation from `site/`, `README.md` and `docs/`. In repository Settings → Pages, select **GitHub Actions** as the build and deployment source before the first deployment.
+The Pages workflow publishes the static project documentation from the MkDocs configuration, `docs/` and the version-controlled Markdown sources. In repository Settings → Pages, select **GitHub Actions** as the build and deployment source before the first deployment.

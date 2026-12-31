@@ -113,7 +113,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
   });
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Three.js meshes are interactive game pieces.
+    {/* biome-ignore lint/a11y/noStaticElementInteractions: Three.js meshes are interactive game pieces. */}
     <mesh
       ref={mesh}
       scale={[scale * 0.31, scale * 0.22, scale * 0.27]}

@@ -1,0 +1,22 @@
+site_name: Nhodo Game
+site_description: Engineering documentation for a dedicated digital Nhodo platform
+site_url: https://263titan.github.io/Nhodo-Game/
+repo_url: https://github.com/263titan/Nhodo-Game
+repo_name: 263titan/Nhodo-Game
+theme:
+  name: material
+  palette:
+    scheme: slate
+    primary: brown
+    accent: amber
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+nav:
+  - Overview: index.md
+  - Architecture: architecture.md
+  - Rules and state machine: rules-and-state-machine.md
+  - Release process: release-process.md
+  - Source README: https://github.com/263titan/Nhodo-Game/blob/main/README.md
+strict: true

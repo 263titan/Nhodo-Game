@@ -142,8 +142,9 @@ function MovingHand({ target, phase, tutorialMode }: { target: MutableRefObject<
     const position = hand.current.position;
     const catchPhase = phase === "ExtractionCatch" || phase === "SweepCatch";
     const airbornePhase = phase === "ExtractionAirborne" || phase === "SweepAirborne";
+    const sweepDirection = phase === "SweepAirborne" ? 1 : -1;
     demoTarget.current.set(
-      catchPhase ? 0.86 : tutorialMode && airbornePhase ? -0.7 + Math.sin(clock.elapsedTime * 1.7) * 0.85 : target.current.x,
+      catchPhase ? 0.86 : tutorialMode && airbornePhase ? sweepDirection * 0.7 + Math.sin(clock.elapsedTime * 1.7) * 0.85 : target.current.x,
       0.55,
       catchPhase ? 0.4 : tutorialMode && airbornePhase ? 0.45 + Math.cos(clock.elapsedTime * 1.7) * 0.65 : target.current.z,
     );
@@ -267,7 +268,7 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
         </mesh>
         {vana.filter((item) => item.location !== "Banked").map((item) => {
           const isHeld = item.location === "Held";
-          const index = isHeld ? held.findIndex((stone) => stone.id === item.id) : pit.findIndex((stone) => stone.id === item.id);
+          const index = isHeld ? held.findIndex((stone) => stone.id === item.id) : item.id;
           return <Pebble key={item.id} item={item} index={index} held={isHeld} selected={selectedBankIds.includes(item.id)} interactive={isHeld ? canBank : canExtract} onSelect={() => isHeld ? onSelectBank(item.id) : onExtract(item.id)} onHandMove={moveHand} />;
         })}
         <Amai airborne={airborne} airtimeTicks={airtimeTicks} />

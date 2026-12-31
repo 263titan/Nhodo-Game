@@ -34,6 +34,10 @@ cargo test -p nhodo-match-server
 
 The suite exercises public health access, admin-only match creation, duplicate match rejection, bearer-token player identity binding (including actor-spoof rejection), and replay access control for match members versus outsiders. These tests run as part of the workspace Rust quality workflow.
 
+## PostgreSQL migration foundation
+
+A first durable-storage schema is provided at `migrations/0001_persistent_matches.sql`. It defines match metadata and checkpoints, participant membership, and an ordered append-only action ledger. The schema is documented in [Persistent multiplayer storage](../../docs/persistent-multiplayer.md). The current server has **not** yet been switched to this schema; it remains in-memory until a transactional PostgreSQL repository and recovery tests are implemented.
+
 ## Current operational boundary
 
 This is an initial single-process service, not a production multiplayer deployment. Match state is held in memory and is lost on restart. Authentication tokens are configured as environment variables and are not a substitute for a proper identity provider. Before public deployment, add TLS termination, managed identity, token rotation, persistent transactional match storage, reconnect/resume, rate limiting, abuse monitoring, structured logs, health/readiness separation, backups and horizontal coordination. Do not expose this service directly to the public internet in its current form.

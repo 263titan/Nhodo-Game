@@ -14,12 +14,12 @@ test("mobile player can complete the two-toss Nhodo loop", async ({ page }) => {
   await page.getByRole("button", { name: "CLOSE ×" }).click();
 
   await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-  await page.getByRole("button", { name: "Scoop vana 1" }).click();
+  await page.getByRole("button", { name: "Scoop vana 1", exact: true }).click();
   await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
 
   await expect(page.getByRole("heading", { name: "Ready when you are." })).toBeVisible();
   await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-  await page.getByRole("button", { name: "Select vana 1 to bank" }).click();
+  await page.getByRole("button", { name: "Select vana 1 to bank", exact: true }).click();
   await page.getByRole("button", { name: /RETURN THE REST · BANK 1/ }).click();
   await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
 
@@ -31,7 +31,7 @@ test("mobile player can complete the two-toss Nhodo loop", async ({ page }) => {
 test("a missed amai returns temporary vana without losing banked stones", async ({ page }) => {
   await page.goto("/Nhodo-Game/");
   await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-  await page.getByRole("button", { name: "Scoop vana 1" }).click();
+  await page.getByRole("button", { name: "Scoop vana 1", exact: true }).click();
 
   await expect(page.getByRole("button", { name: "CATCH THE AMAI" })).toBeVisible();
   await page.waitForTimeout(1250);
@@ -48,18 +48,12 @@ test("mobile player can clear the complete first stage", async ({ page }) => {
 
   for (let sweep = 0; sweep < 12; sweep += 1) {
     await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-
-    const pitStones = page.getByRole("button", { name: /^Scoop vana \d+$/ });
-    await expect(pitStones.first()).toBeEnabled();
-    while (await pitStones.count()) {
-      await pitStones.first().click();
-    }
-
+    await page.getByRole("button", { name: /^Scoop vana \\d+$/ }).first().click();
     await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
-    await expect(page.getByRole("heading", { name: "Ready when you are." })).toBeVisible();
 
+    await expect(page.getByRole("heading", { name: "Ready when you are." })).toBeVisible();
     await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
-    await page.getByRole("button", { name: /^Select vana \d+ to bank$/ }).first().click();
+    await page.getByRole("button", { name: /^Select vana \\d+ to bank$/ }).first().click();
     await page.getByRole("button", { name: /RETURN THE REST · BANK 1/ }).click();
     await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
   }

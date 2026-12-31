@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rust-audit:
-    name: Rust dependency audit
+  dependency-security:
+    name: Rust dependency audit and policy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -26,22 +26,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Generate dependency lockfile
         run: cargo generate-lockfile
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --locked
-      - name: Audit dependencies
+      - name: Install dependency security tools
+        run: |
+          cargo install cargo-audit --locked
+          cargo install cargo-deny --locked
+      - name: Audit known vulnerabilities
         run: cargo audit
-
-  dependency-policy:
-    name: Dependency and license policy
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-      - name: Generate dependency lockfile
-        run: cargo generate-lockfile
-      - name: Install cargo-deny
-        run: cargo install cargo-deny --locked
       - name: Check dependency policy
         run: cargo deny check
 

@@ -266,8 +266,14 @@ mod tests {
 
     fn players() -> Vec<Player> {
         vec![
-            Player { id: PlayerId(7), display_name: "Player One".into() },
-            Player { id: PlayerId(9), display_name: "Player Two".into() },
+            Player {
+                id: PlayerId(7),
+                display_name: "Player One".into(),
+            },
+            Player {
+                id: PlayerId(9),
+                display_name: "Player Two".into(),
+            },
         ]
     }
 
@@ -282,10 +288,12 @@ mod tests {
         if let Some(token) = token {
             builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
-        let body = body.map_or_else(Body::empty, |value| {
+        let body = if let Some(value) = body {
             builder = builder.header(header::CONTENT_TYPE, "application/json");
             Body::from(value.to_string())
-        });
+        } else {
+            Body::empty()
+        };
         router.oneshot(builder.body(body).unwrap()).await.unwrap().status()
     }
 
@@ -306,11 +314,25 @@ mod tests {
             "players": players()
         });
         assert_eq!(
-            send(router.clone(), "POST", "/matches", None, Some(request.clone())).await,
+            send(
+                router.clone(),
+                "POST",
+                "/matches",
+                None,
+                Some(request.clone())
+            )
+            .await,
             StatusCode::UNAUTHORIZED
         );
         assert_eq!(
-            send(router.clone(), "POST", "/matches", Some(ADMIN), Some(request.clone())).await,
+            send(
+                router.clone(),
+                "POST",
+                "/matches",
+                Some(ADMIN),
+                Some(request.clone())
+            )
+            .await,
             StatusCode::CREATED
         );
         assert_eq!(
@@ -328,7 +350,14 @@ mod tests {
             "players": players()
         });
         assert_eq!(
-            send(router.clone(), "POST", "/matches", Some(ADMIN), Some(created)).await,
+            send(
+                router.clone(),
+                "POST",
+                "/matches",
+                Some(ADMIN),
+                Some(created)
+            )
+            .await,
             StatusCode::CREATED
         );
 
@@ -338,7 +367,14 @@ mod tests {
             "action": { "TossStriker": { "actor": 9, "airtime_ticks": 2 } }
         });
         assert_eq!(
-            send(router.clone(), "POST", "/matches/identity-match/actions", Some(PLAYER_ONE), Some(spoofed)).await,
+            send(
+                router.clone(),
+                "POST",
+                "/matches/identity-match/actions",
+                Some(PLAYER_ONE),
+                Some(spoofed)
+            )
+            .await,
             StatusCode::CONFLICT
         );
 
@@ -348,7 +384,14 @@ mod tests {
             "action": { "TossStriker": { "actor": 7, "airtime_ticks": 2 } }
         });
         assert_eq!(
-            send(router, "POST", "/matches/identity-match/actions", Some(PLAYER_ONE), Some(valid)).await,
+            send(
+                router,
+                "POST",
+                "/matches/identity-match/actions",
+                Some(PLAYER_ONE),
+                Some(valid)
+            )
+            .await,
             StatusCode::OK
         );
     }
@@ -362,19 +405,47 @@ mod tests {
             "players": players()
         });
         assert_eq!(
-            send(router.clone(), "POST", "/matches", Some(ADMIN), Some(created)).await,
+            send(
+                router.clone(),
+                "POST",
+                "/matches",
+                Some(ADMIN),
+                Some(created)
+            )
+            .await,
             StatusCode::CREATED
         );
         assert_eq!(
-            send(router.clone(), "GET", "/matches/replay-match/replay", None, None).await,
+            send(
+                router.clone(),
+                "GET",
+                "/matches/replay-match/replay",
+                None,
+                None
+            )
+            .await,
             StatusCode::UNAUTHORIZED
         );
         assert_eq!(
-            send(router.clone(), "GET", "/matches/replay-match/replay", Some(OUTSIDER), None).await,
+            send(
+                router.clone(),
+                "GET",
+                "/matches/replay-match/replay",
+                Some(OUTSIDER),
+                None
+            )
+            .await,
             StatusCode::FORBIDDEN
         );
         assert_eq!(
-            send(router, "GET", "/matches/replay-match/replay", Some(PLAYER_TWO), None).await,
+            send(
+                router,
+                "GET",
+                "/matches/replay-match/replay",
+                Some(PLAYER_TWO),
+                None
+            )
+            .await,
             StatusCode::OK
         );
     }

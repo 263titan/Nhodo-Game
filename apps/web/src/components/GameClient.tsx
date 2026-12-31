@@ -128,6 +128,12 @@ export function GameClient() {
   }, []);
 
   useEffect(() => {
+    if (!tutorialOpen) return;
+    const timer = window.setInterval(() => setTutorialStep((step) => (step + 1) % 3), 3600);
+    return () => window.clearInterval(timer);
+  }, [tutorialOpen]);
+
+  useEffect(() => {
     if (tutorialOpen || (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne")) return;
     const timer = window.setTimeout(() => dispatch("AdvanceAirborneTick"), 420);
     return () => window.clearTimeout(timer);

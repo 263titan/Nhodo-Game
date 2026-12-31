@@ -276,6 +276,8 @@ mod tests {
                     actor: PlayerId(1),
                     pebble_ids: vec![0],
                 },
+                GameAction::AdvanceAirborneTick { actor: PlayerId(1) },
+                GameAction::AdvanceAirborneTick { actor: PlayerId(1) },
                 GameAction::CatchStriker {
                     actor: PlayerId(1),
                     caught: true,
@@ -343,6 +345,7 @@ mod tests {
                 actor: PlayerId(1),
                 pebble_ids: vec![0],
             },
+            GameAction::AdvanceAirborneTick { actor: PlayerId(1) },
             GameAction::CatchStriker {
                 actor: PlayerId(1),
                 caught: true,

@@ -33,7 +33,7 @@ jobs:
       - name: Format Rust, Markdown, HTML, YAML and JSON
         run: |
           cargo fmt --all
-          npx --yes prettier@3 --write "**/*.md" "**/*.html" "**/*.yml" "**/*.yaml" "**/*.json" "**/*.jsonc"
+          npx --yes prettier@3 --write "**/*.md" "**/*.html" "**/*.yml" "**/*.json"
       - name: Commit formatting corrections
         id: commit
         shell: bash

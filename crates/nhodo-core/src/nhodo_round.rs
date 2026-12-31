@@ -49,6 +49,7 @@ pub struct RoundSnapshot {
     pub pit_count: u32,
     pub held_count: u32,
     pub banked_count: u32,
+    pub stage_banked_count: u32,
     pub bank_target: u32,
     pub ticks_until_catch: u32,
     pub last_foul: Option<FoulReason>,
@@ -99,7 +100,7 @@ impl NhodoRound {
             snapshot: RoundSnapshot {
                 phase: RoundPhase::AwaitingExtractionToss, stage: 1,
                 pit_count: starting_vana, held_count: 0, banked_count: 0,
-                bank_target: 1, ticks_until_catch: 0, last_foul: None,
+                bank_target: 1, stage_banked_count: 0, ticks_until_catch: 0, last_foul: None,
                 completed_stages: 0,
             },
             history: Vec::new(),
@@ -195,6 +196,7 @@ impl NhodoRound {
             if item.location == VanaLocation::Held { item.location = VanaLocation::Pit; }
         }
         self.snapshot.banked_count += banked;
+        self.snapshot.stage_banked_count += banked;
         self.snapshot.pit_count += returned;
         self.snapshot.held_count = 0;
         self.pending_bank_ids.clear();
@@ -258,6 +260,7 @@ impl NhodoRound {
         ids.sort_unstable();
         if pit != self.snapshot.pit_count || held != self.snapshot.held_count
             || banked != self.snapshot.banked_count
+            || self.vana.iter().filter(|item| item.location == VanaLocation::Banked && item.id >= self.vana.len() as u32).count() as u32 > self.snapshot.stage_banked_count
             || pit + held + banked != self.vana.len() as u32
             || ids.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(RoundError::InvalidLedger);

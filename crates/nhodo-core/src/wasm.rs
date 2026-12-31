@@ -191,7 +191,6 @@ impl WasmSession {
     }
 }
 
-
 /// JS-facing handle for the dedicated two-phase Nhodo round model.
 #[derive(Clone)]
 #[wasm_bindgen]
@@ -212,8 +211,12 @@ impl WasmNhodoRound {
         let config: Config = serde_json::from_str(config_json)
             .map_err(|error| JsValue::from_str(&format!("Invalid Nhodo round config: {error}")))?;
         let round = crate::nhodo_round::NhodoRound::new(config.starting_vana, config.stage_limit)
-            .map_err(|error| JsValue::from_str(&format!("Could not create Nhodo round: {error:?}")))?;
-        Ok(Self { inner: Rc::new(RefCell::new(round)) })
+            .map_err(|error| {
+            JsValue::from_str(&format!("Could not create Nhodo round: {error:?}"))
+        })?;
+        Ok(Self {
+            inner: Rc::new(RefCell::new(round)),
+        })
     }
 
     /// Returns the authoritative round snapshot as JSON.
@@ -232,7 +235,10 @@ impl WasmNhodoRound {
     pub fn apply_action_json(&self, action_json: &str) -> Result<String, JsValue> {
         let action: crate::nhodo_round::RoundAction = serde_json::from_str(action_json)
             .map_err(|error| JsValue::from_str(&format!("Invalid Nhodo action: {error}")))?;
-        let events = self.inner.borrow_mut().apply(action)
+        let events = self
+            .inner
+            .borrow_mut()
+            .apply(action)
             .map_err(|error| JsValue::from_str(&format!("Nhodo action rejected: {error:?}")))?;
         serde_json::to_string(&events)
             .map_err(|error| JsValue::from_str(&format!("Events encoding failed: {error}")))

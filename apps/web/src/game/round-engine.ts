@@ -75,6 +75,19 @@ function foul(state: RoundState, reason: FoulReason): RoundState {
 }
 
 export function applyRoundAction(state: RoundState, action: RoundAction): RoundState {
+  if (typeof action === "string") {
+    if (action !== "AdvanceAirborneTick" || (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne")) {
+      throw new Error("Amai is not airborne.");
+    }
+    const ticksUntilCatch = Math.max(0, state.ticksUntilCatch - 1);
+    return {
+      ...state,
+      ticksUntilCatch,
+      phase: ticksUntilCatch === 0
+        ? state.phase === "SweepAirborne" ? "SweepCatch" : "ExtractionCatch"
+        : state.phase,
+    };
+  }
   if ("TossAmai" in action) {
     const sweepIn = state.phase === "AwaitingSweepToss";
     if (!sweepIn && state.phase !== "AwaitingExtractionToss") throw new Error("Wrong phase for toss.");
@@ -107,19 +120,6 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
       throw new Error("Only extracted vana can be banked.");
     }
     return { ...state, pendingBankIds: ids };
-  }
-  if (action === "AdvanceAirborneTick") {
-    if (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne") {
-      throw new Error("Amai is not airborne.");
-    }
-    const ticksUntilCatch = Math.max(0, state.ticksUntilCatch - 1);
-    return {
-      ...state,
-      ticksUntilCatch,
-      phase: ticksUntilCatch === 0
-        ? state.phase === "SweepAirborne" ? "SweepCatch" : "ExtractionCatch"
-        : state.phase,
-    };
   }
   if ("CatchAmai" in action) {
     if (state.phase === "ExtractionCatch") {

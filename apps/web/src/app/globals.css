@@ -63,6 +63,8 @@ button.vana-stone.scoopable:hover { filter: brightness(1.3); transform: translat
 .flight-shadow { position: absolute; left: -14px; top: 46px; width: 28px; height: 9px; border-radius: 50%; background: rgb(0 0 0 / 34%); filter: blur(5px); }
 .hand-rest { position: absolute; right: 8%; bottom: 12%; width: 100px; height: 48px; border-radius: 60% 40% 40% 55%; background: linear-gradient(145deg, #c58e69, #88563d 68%, #5b392b); opacity: .48; transform: rotate(-17deg); filter: drop-shadow(0 8px 8px rgb(0 0 0 / 22%)); }
 .hand-rest span { position: absolute; right: 8px; top: -14px; width: 32px; height: 34px; border-radius: 50%; background: #ad7656; transform: rotate(25deg); }
+.earth-board.is-active .hand-rest { animation: handReach 3.35s ease-in-out infinite; }
+@keyframes handReach { 0%, 100% { transform: translate(0, 0) rotate(-17deg); } 48% { transform: translate(-130px, -100px) rotate(-5deg) scale(1.05); } }
 @keyframes toss { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-16px, -145px) scale(.86); } }
 .stone-zones { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 15px; }
 .stone-zone { min-height: 110px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 5px; background: rgb(255 255 255 / 2.5%); }

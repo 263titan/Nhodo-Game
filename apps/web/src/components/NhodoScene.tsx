@@ -100,17 +100,18 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
 function MovingHand({ target, phase, tutorialMode }: { target: MutableRefObject<THREE.Vector3>; phase: RoundPhase; tutorialMode: boolean }) {
   const hand = useRef<THREE.Group>(null);
   const previous = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
+  const demoTarget = useRef(new THREE.Vector3());
   useFrame(({ clock }, delta) => {
     if (!hand.current) return;
     const position = hand.current.position;
     const catchPhase = phase === "ExtractionCatch" || phase === "SweepCatch";
     const airbornePhase = phase === "ExtractionAirborne" || phase === "SweepAirborne";
-    const demoTarget = new THREE.Vector3(
+    demoTarget.current.set(
       catchPhase ? 0.86 : tutorialMode && airbornePhase ? -0.7 + Math.sin(clock.elapsedTime * 1.7) * 0.85 : target.current.x,
       0.55,
       catchPhase ? 0.4 : tutorialMode && airbornePhase ? 0.45 + Math.cos(clock.elapsedTime * 1.7) * 0.65 : target.current.z,
     );
-    const desired = tutorialMode || catchPhase ? demoTarget : target.current;
+    const desired = tutorialMode || catchPhase ? demoTarget.current : target.current;
     const velocityX = desired.x - previous.current.x;
     const velocityZ = desired.z - previous.current.z;
     position.lerp(desired, 1 - Math.exp(-delta * 15));

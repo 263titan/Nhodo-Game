@@ -70,7 +70,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
     mesh.current.rotation.y = THREE.MathUtils.damp(mesh.current.rotation.y, rotation.y, 9, delta);
     mesh.current.rotation.z = THREE.MathUtils.damp(mesh.current.rotation.z, rotation.z + (distance > 0.025 ? 0.18 : 0), 8, delta);
     if (distance < 0.025) {
-      mesh.current.position.y += Math.sin(clock.elapsedTime * 2.4 + item.id) * 0.0015;
+      mesh.current.position.y = position.y + Math.sin(clock.elapsedTime * 2.4 + item.id) * 0.0015;
     }
   });
 
@@ -127,6 +127,7 @@ function MovingHand({ target }: { target: MutableRefObject<THREE.Vector3> }) {
 
 function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: number }) {
   const stone = useRef<THREE.Mesh>(null);
+  const geometry = useMemo(() => makeStoneGeometry(97, 2), []);
   const flightStart = useRef<number | null>(null);
   useFrame(({ clock }) => {
     if (!stone.current) return;
@@ -151,8 +152,8 @@ function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: num
   });
   return (
     <mesh ref={stone} position={[0.86, 0.29, 0.4]} scale={[1, 0.92, 1.05]} castShadow>
-      <dodecahedronGeometry args={[0.3, 2]} />
-      <meshStandardMaterial color="#d5ae72" roughness={0.82} metalness={0} />
+      <primitive object={geometry} attach="geometry" />
+      <meshStandardMaterial color="#c49a61" roughness={0.94} metalness={0} />
     </mesh>
   );
 }

@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, env, net::SocketAddr, sync::Arc};
 use tokio::sync::RwLock;
 
+mod postgres;
+
 #[derive(Clone)]
 struct AppState {
     matches: Arc<RwLock<HashMap<String, MatchAuthority>>>,

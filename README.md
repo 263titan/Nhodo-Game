@@ -2,7 +2,7 @@
 
 A modern digital interpretation of the traditional Southern African pebble game.
 
-**Status:** active engine and multiplayer development. The Rust core now supports configurable rules profiles, repeated timed sweeps, player-owned sessions, pebble-group accounting, versioned replay verification, arena boundaries and pit capture geometry. An initial authenticated HTTP match host is implemented; it is currently single-process and in-memory. CI verification is still pending.
+**Status:** active engine and multiplayer development. The Rust core now supports configurable rules profiles, repeated timed sweeps, player-owned sessions, pebble-group accounting, versioned replay verification, arena boundaries and pit capture geometry. An initial authenticated HTTP match host is implemented; it is currently single-process and in-memory. The latest CI checks on main are green; release, production hardening, and gameplay integration are still pending.
 
 ## Engineering direction
 

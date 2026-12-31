@@ -33,6 +33,16 @@ export type RoundAction =
   | "AdvanceAirborneTick"
   | { CatchAmai: { caught: boolean } };
 
+function targetForStage(stage: number) {
+  return Math.min(stage, 10);
+}
+
+function vanaCountForStage(startingVana: number, stage: number) {
+  const target = targetForStage(stage);
+  const roundedUp = Math.ceil(startingVana / target) * target;
+  return roundedUp <= 20 ? roundedUp : Math.floor(20 / target) * target;
+}
+
 export function createRound(startingVana = 12, stageLimit: number | null = null): RoundState {
   if (!Number.isInteger(startingVana) || startingVana < 10 || startingVana > 20) {
     throw new Error("Starting vana must be between 10 and 20.");
@@ -154,15 +164,15 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
       phase: "AwaitingExtractionToss",
       vana: [
         ...vana,
-        ...Array.from({ length: state.startingVana }, (_, offset) => ({
+        ...Array.from({ length: vanaCountForStage(state.startingVana, stage) }, (_, offset) => ({
           id: Math.max(-1, ...vana.map((item) => item.id)) + 1 + offset,
           location: "Pit" as const,
         })),
       ],
-      pitCount: state.startingVana,
+      pitCount: vanaCountForStage(state.startingVana, stage),
       heldCount: 0,
       bankedCount,
-      bankTarget: stage,
+      bankTarget: targetForStage(stage),
       completedStages,
     };
   }

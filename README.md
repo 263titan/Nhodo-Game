@@ -2,7 +2,7 @@
 
 A modern digital interpretation of the traditional Southern African pebble game.
 
-**Status:** foundational engine scaffold; active development.
+**Status:** active engine development. The Rust core now includes configurable rules profiles, player-owned sessions, pebble-group accounting and deterministic action replay. Native and WebAssembly quality gates, security scans, documentation deployment and tagged release automation are configured; first green runs are still pending.
 
 ## Engineering direction
 
@@ -47,3 +47,13 @@ Nhodo has regional and household variations. The game should represent these res
 ## License
 
 To be selected by the maintainers before public distribution.
+
+## Automation
+
+- Rust checks run on Linux, macOS and Windows, plus a WebAssembly compile target.
+- Security workflows run dependency advisory and license-policy checks, and CodeQL analysis.
+- Dependabot tracks Cargo and GitHub Actions updates weekly.
+- GitHub Pages builds the engineering documentation from MkDocs.
+- Version tags matching the crate version trigger native release packages, source archives, checksums and provenance attestations.
+
+See [release process](docs/release-process.md) and [repository governance](docs/repository-governance.md).

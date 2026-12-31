@@ -151,7 +151,7 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
     const pitCount = state.pitCount + returned;
     const bankedCount = state.bankedCount + banked;
     const next = {
-      ...state, vana, pitCount, heldCount: 0, bankedCount,
+      ...state, vana, pitCount, heldCount: 0, bankedCount, stageBankedCount: state.stageBankedCount + banked,
       pendingBankIds: [], lastFoul: null,
     };
     if (pitCount !== 0) return { ...next, phase: "AwaitingExtractionToss" };

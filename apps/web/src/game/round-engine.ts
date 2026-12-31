@@ -17,6 +17,7 @@ export type RoundState = {
   pitCount: number;
   heldCount: number;
   bankedCount: number;
+  stageBankedCount: number;
   bankTarget: number;
   ticksUntilCatch: number;
   lastFoul: FoulReason | null;
@@ -54,6 +55,7 @@ export function createRound(startingVana = 12, stageLimit: number | null = null)
     pitCount: startingVana,
     heldCount: 0,
     bankedCount: 0,
+    stageBankedCount: 0,
     bankTarget: 1,
     ticksUntilCatch: 0,
     lastFoul: null,
@@ -172,6 +174,7 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
       pitCount: vanaCountForStage(state.startingVana, stage),
       heldCount: 0,
       bankedCount,
+      stageBankedCount: 0,
       bankTarget: targetForStage(stage),
       completedStages,
     };

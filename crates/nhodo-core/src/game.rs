@@ -491,7 +491,8 @@ mod tests {
         })
         .unwrap();
         for _ in 0..2 {
-            game.apply(GameAction::AdvanceAirborneTick { actor }).unwrap();
+            game.apply(GameAction::AdvanceAirborneTick { actor })
+                .unwrap();
         }
     }
     #[test]

@@ -59,7 +59,7 @@ pub struct RoundSnapshot {
 pub enum RoundError {
     InvalidStartingCount, InvalidAirtime, WrongPhase, EmptyExtraction,
     DuplicateVana, VanaNotInPit, EmptyBankSelection,
-    DuplicateBankSelection, BankSelectionNotHeld,
+    DuplicateBankSelection, BankSelectionNotHeld, InvalidLedger,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,9 +200,12 @@ impl NhodoRound {
                 self.snapshot.completed_stages = cleared;
                 self.snapshot.stage += 1;
                 self.snapshot.bank_target = self.snapshot.stage;
-                self.vana = (0..self.starting_vana).map(|id| Vana { id, location: VanaLocation::Pit }).collect();
+                let first_new_id = self.vana.iter().map(|item| item.id).max().unwrap_or(0) + 1;
+                self.vana.extend((0..self.starting_vana).map(|offset| Vana {
+                    id: first_new_id + offset,
+                    location: VanaLocation::Pit,
+                }));
                 self.snapshot.pit_count = self.starting_vana;
-                self.snapshot.banked_count = 0;
                 self.snapshot.phase = RoundPhase::AwaitingExtractionToss;
                 events.push(RoundEvent::StageStarted { stage: self.snapshot.stage, vana_count: self.starting_vana });
             }
@@ -239,7 +242,7 @@ impl NhodoRound {
         if self.vana.len() != self.starting_vana as usize || pit != self.snapshot.pit_count
             || held != self.snapshot.held_count || banked != self.snapshot.banked_count
             || pit + held + banked != self.starting_vana {
-            return Err(RoundError::InvalidStartingCount);
+            return Err(RoundError::InvalidLedger);
         }
         Ok(())
     }

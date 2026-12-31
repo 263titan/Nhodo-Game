@@ -21,6 +21,6 @@ The Rust core now supports player-owned sessions, repeated timed sweep actions, 
 - [Architecture](architecture.md)
 - [Rules profiles and gameplay state machine](rules-and-state-machine.md)
 - [Replay and multiplayer protocol](replay-and-multiplayer-protocol.md)
-- [Match server](../services/nhodo-match-server/README.md)
+- [Match server](match-server.md)
 - [Release process](release-process.md)
 - [Source repository](https://github.com/263titan/Nhodo-Game)

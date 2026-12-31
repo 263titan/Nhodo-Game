@@ -130,12 +130,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
       >
         <primitive object={geometry} attach="geometry" />
         <meshStandardMaterial color={stonePalette[item.id % stonePalette.length]} roughness={0.96} metalness={0} />
-        {selected && (
-          <mesh scale={1.18}>
-            <icosahedronGeometry args={[1, 1]} />
-            <meshBasicMaterial color="#e7bd7d" wireframe />
-          </mesh>
-        )}
+        {selected && <mesh scale={1.18}><icosahedronGeometry args={[1, 1]} /><meshBasicMaterial color="#e7bd7d" wireframe /></mesh>}
       </mesh>
     </>
   );

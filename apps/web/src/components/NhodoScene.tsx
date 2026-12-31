@@ -116,21 +116,26 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Three.js meshes are interactive game pieces. */}
       <mesh
-      ref={mesh}
-      scale={[scale * 0.31, scale * 0.22, scale * 0.27]}
-      castShadow
-      receiveShadow
-      onPointerDown={(event) => {
-        if (!interactive) return;
-        event.stopPropagation();
-        onSelect();
-      }}
-      onPointerMove={onHandMove}
-      onClick={(event) => event.stopPropagation()}
-    >
-      <primitive object={geometry} attach="geometry" />
-      <meshStandardMaterial color={stonePalette[item.id % stonePalette.length]} roughness={0.96} metalness={0} />
-      {selected && <mesh scale={1.18}><icosahedronGeometry args={[1, 1]} /><meshBasicMaterial color="#e7bd7d" wireframe /></mesh>}
+        ref={mesh}
+        scale={[scale * 0.31, scale * 0.22, scale * 0.27]}
+        castShadow
+        receiveShadow
+        onPointerDown={(event) => {
+          if (!interactive) return;
+          event.stopPropagation();
+          onSelect();
+        }}
+        onPointerMove={onHandMove}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <primitive object={geometry} attach="geometry" />
+        <meshStandardMaterial color={stonePalette[item.id % stonePalette.length]} roughness={0.96} metalness={0} />
+        {selected && (
+          <mesh scale={1.18}>
+            <icosahedronGeometry args={[1, 1]} />
+            <meshBasicMaterial color="#e7bd7d" wireframe />
+          </mesh>
+        )}
       </mesh>
     </>
   );

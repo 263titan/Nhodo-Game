@@ -6,7 +6,7 @@ import {
   resolveCatch,
   sweepStone,
   tossStriker,
-} from "../src/game/engine";
+} from "../src/game/engine.ts";
 
 describe("engine edge cases", () => {
   it("rejects sweep before begin sweep", () => {

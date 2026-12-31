@@ -118,7 +118,8 @@ impl PgMatchRepository {
                 return Err(RepositoryError::InvalidData);
             }
             let action: Value = action_row.try_get::<Json<Value>, _>("action")?.0;
-            replay_actions.push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
+            replay_actions
+                .push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
         }
 
         let rules: RulesProfile =
@@ -204,7 +205,8 @@ impl PgMatchRepository {
                 return Err(RepositoryError::InvalidData);
             }
             let action: Value = action_row.try_get::<Json<Value>, _>("action")?.0;
-            replay_actions.push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
+            replay_actions
+                .push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
         }
         let replay = ReplayEnvelope::new(rules, players, replay_actions)
             .map_err(|_| RepositoryError::InvalidData)?;

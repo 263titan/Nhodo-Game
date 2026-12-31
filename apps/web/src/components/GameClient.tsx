@@ -12,6 +12,7 @@ import {
   type RoundState,
 } from "@/game/round-engine";
 import { loadNhodoWasm, type WasmNhodoRoundHandle } from "@/game/wasm";
+import { playStoneContact } from "@/game/stone-audio";
 
 type WasmSnapshot = {
   phase: RoundState["phase"];
@@ -119,9 +120,16 @@ export function GameClient() {
       }
       if (typeof action === "string") setNotice("Keep your eye on the amai.");
       else if ("TossAmai" in action) setNotice("Amai up. Move with purpose.");
-      else if ("Extract" in action) setNotice("Good scoop. Keep your eye on the amai.");
-      else if ("ReturnAndBank" in action) setNotice("Bank choice locked. Prepare to catch.");
-      else if ("CatchAmai" in action) setNotice("Catch complete.");
+      else if ("Extract" in action) {
+        playStoneContact(action.Extract.vana_ids[0] ?? 0);
+        setNotice("Good scoop. Keep your eye on the amai.");
+      } else if ("ReturnAndBank" in action) {
+        playStoneContact(action.ReturnAndBank.banked_ids[0] ?? 1);
+        setNotice("Bank choice locked. Prepare to catch.");
+      } else if ("CatchAmai" in action) {
+        playStoneContact(13);
+        setNotice("Catch complete.");
+      }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "That move is not available now.");
     }
@@ -175,11 +183,13 @@ export function GameClient() {
   const demoSelectedBankIds = tutorialStep === 2 ? [11] : [];
 
   function toss(airtime: number) {
+    playStoneContact(13);
     setAirtimeTicks(airtime);
     dispatch({ TossAmai: { airtime_ticks: airtime } });
   }
 
   function toggleBank(id: number) {
+    playStoneContact(id);
     setSelectedBankIds((current) => current.includes(id)
       ? current.filter((value) => value !== id)
       : [...current, id]);

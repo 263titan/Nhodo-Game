@@ -1,35 +1,36 @@
 //! Authoritative turn/session domain. No renderer or transport types belong here.
 use crate::rules::{RemainingStonePolicy, RulesProfile};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PlayerId(pub u32);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Player { pub id: PlayerId, pub display_name: String }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PebbleGroup { PlayArea, Swept, Banked }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pebble { pub id: u32, pub group: PebbleGroup, pub banked_by: Option<PlayerId> }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TurnPhase { AwaitingToss, StrikerAirborne, Sweeping, CatchWindow, Resolved }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SessionStatus { InProgress, Completed }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TurnOutcome { Success, FoulMissedCatch, FoulInsufficientSweep, FoulWrongRemainingCount }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GameEvent {
     StrikerTossed, SweepRecorded { count: u32 }, CatchWindowOpened,
     TurnSucceeded { player: PlayerId, stage: u32 }, FoulCommitted { player: PlayerId, outcome: TurnOutcome },
     StageAdvanced { stage: u32 }, PlayerChanged { player: PlayerId }, SessionCompleted,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GameAction {
     TossStriker { actor: PlayerId, airtime_ticks: u32 },
     BeginSweep { actor: PlayerId },
@@ -43,21 +44,21 @@ impl GameAction { pub fn actor(&self) -> PlayerId { match self {
     | Self::AdvanceAirborneTick { actor } | Self::CatchStriker { actor, .. } => *actor
 } } }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GameError {
     InvalidProfile, InvalidPlayers, DuplicatePlayer, UnknownPlayer, WrongPlayer,
     WrongPhase, InvalidAirtime, EmptySweep, DuplicatePebble, PebbleNotInPlayArea,
     InvalidPebbleLedger, ReplaySequenceMismatch,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnSnapshot {
     pub phase: TurnPhase, pub stage: u32, pub active_player: PlayerId,
     pub swept_this_turn: u32, pub ticks_until_catch_window: u32,
     pub last_outcome: Option<TurnOutcome>, pub session_status: SessionStatus,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionRecord { pub sequence: u64, pub action: GameAction, pub events: Vec<GameEvent> }
 
 #[derive(Debug, Clone)]
@@ -84,7 +85,8 @@ impl GameSession {
     pub fn snapshot(&self) -> &TurnSnapshot { &self.snapshot }
     pub fn pebbles(&self) -> &[Pebble] { &self.pebbles }
     pub fn history(&self) -> &[ActionRecord] { &self.history }
-    pub fn pebble_count(&self, group: PebbleGroup) -> usize { self.pebbles.iter().filter(|p| p.group == group).count() }\n    pub fn banked_count_for(&self, player: PlayerId) -> usize { self.pebbles.iter().filter(|p| p.group == PebbleGroup::Banked && p.banked_by == Some(player)).count() }
+    pub fn pebble_count(&self, group: PebbleGroup) -> usize { self.pebbles.iter().filter(|p| p.group == group).count() }
+    pub fn banked_count_for(&self, player: PlayerId) -> usize { self.pebbles.iter().filter(|p| p.group == PebbleGroup::Banked && p.banked_by == Some(player)).count() }
 
     pub fn apply(&mut self, action: GameAction) -> Result<Vec<GameEvent>, GameError> {
         if self.snapshot.session_status == SessionStatus::Completed { return Err(GameError::WrongPhase); }
@@ -186,7 +188,13 @@ impl GameSession {
             Ok(r.action.clone())
         }).collect::<Result<_, _>>()?;
         let replayed = Self::replay(self.profile.clone(), self.players.clone(), &actions)?;
-        if replayed.snapshot != self.snapshot || replayed.pebbles != self.pebbles || replayed.history != self.history { return Err(GameError::ReplaySequenceMismatch); }\n        if self.pebbles.iter().any(|p| (p.group == PebbleGroup::Banked) != p.banked_by.is_some()) { return Err(GameError::InvalidPebbleLedger); }
+        if replayed.snapshot != self.snapshot || replayed.pebbles != self.pebbles || replayed.history != self.history { return Err(GameError::ReplaySequenceMismatch); }
+        if self.pebbles.iter().any(|p| (p.group == PebbleGroup::Banked) != p.banked_by.is_some()) { return Err(GameError::InvalidPebbleLedger); }
+        if self.pebbles.iter().any(|p| !self.players.iter().any(|player| Some(player.id) == p.banked_by)) { return Err(GameError::InvalidPebbleLedger); }
+        let mut ids = self.pebbles.iter().map(|p| p.id).collect::<Vec<_>>();
+        ids.sort_unstable();
+        if ids.windows(2).any(|pair| pair[0] == pair[1]) { return Err(GameError::InvalidPebbleLedger); }
+        if self.pebble_count(PebbleGroup::PlayArea) + self.pebble_count(PebbleGroup::Swept) + self.pebble_count(PebbleGroup::Banked) != self.pebbles.len() { return Err(GameError::InvalidPebbleLedger); }
         Ok(())
     }
 }
@@ -207,7 +215,8 @@ mod tests {
         g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
         assert_eq!(g.snapshot().stage, 2);
         assert_eq!(g.snapshot().active_player, PlayerId(9));
-        assert_eq!(g.pebble_count(PebbleGroup::Banked), 1);\n        assert_eq!(g.banked_count_for(PlayerId(7)), 1);
+        assert_eq!(g.pebble_count(PebbleGroup::Banked), 1);
+        assert_eq!(g.banked_count_for(PlayerId(7)), 1);
         assert_eq!(g.snapshot().phase, TurnPhase::AwaitingToss);
     }
     #[test] fn wrong_player_cannot_mutate_session() {

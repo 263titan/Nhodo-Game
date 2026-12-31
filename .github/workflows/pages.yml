@@ -30,7 +30,7 @@ jobs:
         run: python -m pip install --upgrade mkdocs-material
       - name: Build documentation with strict checks
         run: mkdocs build --strict --site-dir _site
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:

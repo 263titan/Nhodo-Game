@@ -23,10 +23,10 @@ function Pebble({ item, index, held, selected, interactive, onSelect }: {
   interactive: boolean; onSelect: () => void;
 }) {
   const position = useMemo<[number, number, number]>(() => {
-    if (held) return [((index % 5) - 2) * 0.24, 0.17 + Math.floor(index / 5) * 0.08, 1.05];
+    if (held) return [((index % 5) - 2) * 0.24, 0.52 + Math.floor(index / 5) * 0.08, 1.05];
     const angle = index * 2.39996;
     const radius = 0.28 + (index % 4) * 0.19;
-    return [Math.cos(angle) * radius, 0.15 + (index % 3) * 0.035, Math.sin(angle) * radius];
+    return [Math.cos(angle) * radius, 0.48 + (index % 3) * 0.035, Math.sin(angle) * radius];
   }, [held, index]);
   const scale = 0.78 + (index % 4) * 0.09;
   return (
@@ -56,11 +56,11 @@ function MovingHand({ phase }: { phase: RoundPhase }) {
     if (!hand.current) return;
     const active = phase === "ExtractionAirborne" || phase === "SweepAirborne";
     const progress = active ? (Math.sin(clock.elapsedTime * 2.1) + 1) / 2 : 0;
-    hand.current.position.set(1.05 - progress * 0.92, -0.02 + progress * 0.04, 1.48 - progress * 0.78);
+    hand.current.position.set(1.05 - progress * 0.92, 0.55 + progress * 0.04, 1.48 - progress * 0.78);
     hand.current.rotation.z = -0.22 + progress * 0.18;
   });
   return (
-    <group ref={hand} position={[1.05, -0.02, 1.48]} rotation={[0, 0, -0.22]}>
+    <group ref={hand} position={[1.05, 0.55, 1.48]} rotation={[0, 0, -0.22]}>
       <mesh castShadow scale={[0.34, 0.12, 0.23]}>
         <capsuleGeometry args={[0.16, 0.38, 5, 10]} />
         <meshStandardMaterial color="#9b6549" roughness={0.78} />

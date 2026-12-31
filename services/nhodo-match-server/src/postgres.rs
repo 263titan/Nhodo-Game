@@ -118,8 +118,7 @@ impl PgMatchRepository {
                 return Err(RepositoryError::InvalidData);
             }
             let action: Value = action_row.try_get::<Json<Value>, _>("action")?.0;
-            replay_actions
-                .push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
+            replay_actions.push(serde_json::from_value(action).map_err(|_| RepositoryError::InvalidData)?);
         }
 
         let rules: RulesProfile =
@@ -186,9 +185,8 @@ impl PgMatchRepository {
         if engine_version != nhodo_core::ENGINE_VERSION {
             return Err(RepositoryError::InvalidData);
         }
-        let rules: RulesProfile =
-            serde_json::from_value(row.try_get::<Json<Value>, _>("rules")?.0)
-                .map_err(|_| RepositoryError::InvalidData)?;
+        let rules: RulesProfile = serde_json::from_value(row.try_get::<Json<Value>, _>("rules")?.0)
+            .map_err(|_| RepositoryError::InvalidData)?;
         let players: Vec<Player> =
             serde_json::from_value(row.try_get::<Json<Value>, _>("players")?.0)
                 .map_err(|_| RepositoryError::InvalidData)?;

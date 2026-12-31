@@ -16,6 +16,7 @@ theme:
 nav:
   - Overview: index.md
   - Architecture: architecture.md
+  - Nhodo gameplay foundation: nhodo-gameplay-foundation.md
   - Rules and state machine: rules-and-state-machine.md
   - Replay and multiplayer protocol: replay-and-multiplayer-protocol.md
   - Match server: match-server.md

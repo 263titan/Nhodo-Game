@@ -7,6 +7,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { RoundPhase, Vana } from "@/game/round-engine";
+import { playStoneContact } from "@/game/stone-audio";
 import { airtimeTicksFromDrag, amaiFlightDurationSeconds, sampleAmaiFlight } from "@/game/toss-physics";
 
 type Props = {
@@ -21,34 +22,75 @@ type Props = {
 
 const stonePalette = ["#c5ad87", "#9d8b70", "#d0b38b", "#887a65", "#b69b76", "#a58b6a"];
 
+function makeStoneGeometry(seed: number, detail = 1): THREE.IcosahedronGeometry {
+  const geometry = new THREE.IcosahedronGeometry(1, detail);
+  const vertices = geometry.attributes.position;
+  for (let index = 0; index < vertices.count; index += 1) {
+    const variation = 1
+      + Math.sin((index + 1) * 12.9898 + seed * 7.13) * 0.075
+      + Math.cos((index + 3) * 4.1414 + seed * 2.71) * 0.035;
+    vertices.setXYZ(
+      index,
+      vertices.getX(index) * variation,
+      vertices.getY(index) * variation,
+      vertices.getZ(index) * variation,
+    );
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove }: {
   item: Vana; index: number; held: boolean; selected: boolean;
   interactive: boolean; onSelect: () => void; onHandMove: (event: ThreeEvent<PointerEvent>) => void;
 }) {
-  const position = useMemo<[number, number, number]>(() => {
-    if (held) return [((index % 5) - 2) * 0.24, 0.52 + Math.floor(index / 5) * 0.08, 1.05];
+  const mesh = useRef<THREE.Mesh>(null);
+  const initialized = useRef(false);
+  const position = useMemo(() => {
+    if (held) return new THREE.Vector3(((index % 5) - 2) * 0.24, 0.52 + Math.floor(index / 5) * 0.08, 1.05);
     const angle = index * 2.39996;
     const radius = 0.28 + (index % 4) * 0.19;
-    return [Math.cos(angle) * radius, 0.48 + (index % 3) * 0.035, Math.sin(angle) * radius];
+    return new THREE.Vector3(Math.cos(angle) * radius, 0.48 + (index % 3) * 0.035, Math.sin(angle) * radius);
   }, [held, index]);
+  const rotation = useMemo(() => new THREE.Euler(0.2 + index * 0.11, index * 0.7, index * 0.31), [index]);
+  const geometry = useMemo(() => makeStoneGeometry(item.id, 1), [item.id]);
   const scale = 0.78 + (index % 4) * 0.09;
+
+  useFrame(({ clock }, delta) => {
+    if (!mesh.current) return;
+    if (!initialized.current) {
+      mesh.current.position.copy(position);
+      mesh.current.rotation.copy(rotation);
+      initialized.current = true;
+      return;
+    }
+    const distance = mesh.current.position.distanceTo(position);
+    mesh.current.position.lerp(position, 1 - Math.exp(-delta * (held ? 12 : 8)));
+    mesh.current.rotation.x = THREE.MathUtils.damp(mesh.current.rotation.x, rotation.x, 9, delta);
+    mesh.current.rotation.y = THREE.MathUtils.damp(mesh.current.rotation.y, rotation.y, 9, delta);
+    mesh.current.rotation.z = THREE.MathUtils.damp(mesh.current.rotation.z, rotation.z + (distance > 0.025 ? 0.18 : 0), 8, delta);
+    if (distance < 0.025) {
+      mesh.current.position.y += Math.sin(clock.elapsedTime * 2.4 + item.id) * 0.0015;
+    }
+  });
+
   return (
     <mesh
-      position={position}
+      ref={mesh}
       scale={[scale * 0.31, scale * 0.22, scale * 0.27]}
-      rotation={[0.2 + index * 0.11, index * 0.7, index * 0.31]}
       castShadow
       receiveShadow
       onPointerDown={(event) => {
         if (!interactive) return;
         event.stopPropagation();
+        playStoneContact(item.id);
         onSelect();
       }}
       onPointerMove={onHandMove}
       onClick={(event) => event.stopPropagation()}
     >
-      <dodecahedronGeometry args={[1, 1]} />
-      <meshStandardMaterial color={stonePalette[index % stonePalette.length]} roughness={0.88} />
+      <primitive object={geometry} attach="geometry" />
+      <meshStandardMaterial color={stonePalette[item.id % stonePalette.length]} roughness={0.96} metalness={0} />
       {selected && <mesh scale={1.18}><icosahedronGeometry args={[1, 1]} /><meshBasicMaterial color="#e7bd7d" wireframe /></mesh>}
     </mesh>
   );
@@ -141,6 +183,7 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
     event.stopPropagation();
     const distance = gestureStart.current - event.nativeEvent.clientY;
     gestureStart.current = null;
+    playStoneContact(13);
     onToss(airtimeTicksFromDrag(distance));
   };
   return (
@@ -174,8 +217,11 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
           <planeGeometry args={[5.45, 4.45]} />
           <meshBasicMaterial transparent opacity={0} />
         </mesh>
-        {pit.map((item, index) => <Pebble key={item.id} item={item} index={index} held={false} selected={false} interactive={canExtract} onSelect={() => onExtract(item.id)} onHandMove={moveHand} />)}
-        {held.map((item, index) => <Pebble key={item.id} item={item} index={index} held selected={selectedBankIds.includes(item.id)} interactive={canBank} onSelect={() => onSelectBank(item.id)} onHandMove={moveHand} />)}
+        {vana.filter((item) => item.location !== "Banked").map((item) => {
+          const isHeld = item.location === "Held";
+          const index = isHeld ? held.findIndex((stone) => stone.id === item.id) : pit.findIndex((stone) => stone.id === item.id);
+          return <Pebble key={item.id} item={item} index={index} held={isHeld} selected={selectedBankIds.includes(item.id)} interactive={isHeld ? canBank : canExtract} onSelect={() => isHeld ? onSelectBank(item.id) : onExtract(item.id)} onHandMove={moveHand} />;
+        })}
         <Amai airborne={airborne} airtimeTicks={airtimeTicks} />
         <MovingHand target={handTarget} />
       </group>

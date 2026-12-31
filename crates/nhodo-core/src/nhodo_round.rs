@@ -260,7 +260,7 @@ impl NhodoRound {
         ids.sort_unstable();
         if pit != self.snapshot.pit_count || held != self.snapshot.held_count
             || banked != self.snapshot.banked_count
-            || self.vana.iter().filter(|item| item.location == VanaLocation::Banked && item.id >= self.vana.len() as u32).count() as u32 > self.snapshot.stage_banked_count
+            || self.snapshot.stage_banked_count > self.snapshot.banked_count
             || pit + held + banked != self.vana.len() as u32
             || ids.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(RoundError::InvalidLedger);

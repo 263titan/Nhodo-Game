@@ -14,11 +14,13 @@ We are building our own deterministic simulation technology, configurable cultur
 
 ## Project status
 
-The repository contains the initial Rust engine, a configurable turn/session model, action history and replay verification. The 3D client and network services remain future integration milestones.
+The Rust core now supports player-owned sessions, repeated timed sweep actions, pebble-group accounting, versioned JSON replays and a renderer-independent ground-plane simulation with adaptive collision microsteps, arena boundaries and an optional pit capture zone. An initial authenticated HTTP match host is available in the match-server service; it is currently single-process and in-memory, and is not production-ready.
 
 ## Explore
 
 - [Architecture](architecture.md)
 - [Rules profiles and gameplay state machine](rules-and-state-machine.md)
+- [Replay and multiplayer protocol](replay-and-multiplayer-protocol.md)
+- [Match server](../services/nhodo-match-server/README.md)
 - [Release process](release-process.md)
 - [Source repository](https://github.com/263titan/Nhodo-Game)

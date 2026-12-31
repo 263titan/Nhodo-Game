@@ -255,6 +255,16 @@ mod tests {
         assert!(events.contains(&GameEvent::SessionCompleted));
         assert_eq!(g.snapshot().session_status, SessionStatus::Completed);
     }
+    #[test]
+    fn authoritative_commands_reject_stale_or_spoofed_inputs() {
+        let mut game = GameSession::new(development_profile(), players()).unwrap();
+        let action = GameAction::TossStriker { actor: PlayerId(7), airtime_ticks: 2 };
+        assert_eq!(game.apply_authoritative(1, 1, PlayerId(7), action.clone()), Err(GameError::SequenceMismatch));
+        assert_eq!(game.apply_authoritative(0, 2, PlayerId(7), action.clone()), Err(GameError::StageMismatch));
+        assert_eq!(game.apply_authoritative(0, 1, PlayerId(9), action.clone()), Err(GameError::ActorMismatch));
+        assert!(game.apply_authoritative(0, 1, PlayerId(7), action).is_ok());
+    }
+
     #[test] fn foul_rotates_player_and_restores_swept_pebbles() {
         let mut g = GameSession::new(development_profile(), players()).unwrap();
         begin(&mut g, PlayerId(7), vec![0]);

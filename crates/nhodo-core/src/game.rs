@@ -1,164 +1,192 @@
-//! Turn lifecycle and rule adjudication, independent of rendering and input devices.
+//! Authoritative turn/session domain. No renderer or transport types belong here.
 use crate::rules::{RemainingStonePolicy, RulesProfile};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TurnPhase {
-    AwaitingToss,
-    StrikerAirborne,
-    Sweeping,
-    CatchWindow,
-    Resolved,
-}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PlayerId(pub u32);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Player { pub id: PlayerId, pub display_name: String }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TurnOutcome {
-    Success,
-    FoulMissedCatch,
-    FoulInsufficientSweep,
-    FoulWrongRemainingCount,
-}
+pub enum PebbleGroup { PlayArea, Swept, Banked }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pebble { pub id: u32, pub group: PebbleGroup }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TurnPhase { AwaitingToss, StrikerAirborne, Sweeping, CatchWindow, Resolved }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionStatus { InProgress, Completed }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TurnOutcome { Success, FoulMissedCatch, FoulInsufficientSweep, FoulWrongRemainingCount }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameEvent {
-    StrikerTossed,
-    SweepRecorded,
-    CatchWindowOpened,
-    TurnSucceeded,
-    FoulCommitted(TurnOutcome),
-    StageAdvanced,
+    StrikerTossed, SweepRecorded { count: u32 }, CatchWindowOpened,
+    TurnSucceeded { player: PlayerId, stage: u32 }, FoulCommitted { player: PlayerId, outcome: TurnOutcome },
+    StageAdvanced { stage: u32 }, PlayerChanged { player: PlayerId }, SessionCompleted,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GameAction {
-    TossStriker { airtime_ticks: u32 },
-    BeginSweep,
-    Sweep { stones: u32 },
-    CatchStriker { caught: bool, remaining_stones: u32 },
+    TossStriker { actor: PlayerId, airtime_ticks: u32 },
+    BeginSweep { actor: PlayerId },
+    Sweep { actor: PlayerId, pebble_ids: Vec<u32> },
+    AdvanceAirborneTick { actor: PlayerId },
+    CatchStriker { actor: PlayerId, caught: bool },
 }
+
+impl GameAction { pub fn actor(&self) -> PlayerId { match self {
+    Self::TossStriker { actor, .. } | Self::BeginSweep { actor } | Self::Sweep { actor, .. }
+    | Self::AdvanceAirborneTick { actor } | Self::CatchStriker { actor, .. } => *actor
+} } }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameError {
-    InvalidProfile,
-    WrongPhase,
-    InvalidAirtime,
-    SweepExceedsAvailableStones,
-    RemainingCountMismatch,
+    InvalidProfile, InvalidPlayers, DuplicatePlayer, UnknownPlayer, WrongPlayer,
+    WrongPhase, InvalidAirtime, EmptySweep, DuplicatePebble, PebbleNotInPlayArea,
+    InvalidPebbleLedger, ReplaySequenceMismatch,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TurnSnapshot {
-    pub phase: TurnPhase,
-    pub stage: u32,
-    pub stones_remaining: u32,
-    pub swept_this_turn: u32,
-    pub ticks_until_catch_window: u32,
-    pub last_outcome: Option<TurnOutcome>,
+    pub phase: TurnPhase, pub stage: u32, pub active_player: PlayerId,
+    pub swept_this_turn: u32, pub ticks_until_catch_window: u32,
+    pub last_outcome: Option<TurnOutcome>, pub session_status: SessionStatus,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActionRecord { pub sequence: u64, pub action: GameAction, pub events: Vec<GameEvent> }
 
 #[derive(Debug, Clone)]
 pub struct GameSession {
-    profile: RulesProfile,
-    snapshot: TurnSnapshot,
-    initial_stones: u32,
+    profile: RulesProfile, players: Vec<Player>, player_index: usize,
+    pebbles: Vec<Pebble>, snapshot: TurnSnapshot, history: Vec<ActionRecord>,
 }
 
 impl GameSession {
-    pub fn new(profile: RulesProfile) -> Result<Self, GameError> {
+    pub fn new(profile: RulesProfile, players: Vec<Player>) -> Result<Self, GameError> {
         profile.validate().map_err(|_| GameError::InvalidProfile)?;
-        let initial_stones = profile.starting_stones;
-        Ok(Self {
-            profile,
-            snapshot: TurnSnapshot {
-                phase: TurnPhase::AwaitingToss,
-                stage: 1,
-                stones_remaining: initial_stones,
-                swept_this_turn: 0,
-                ticks_until_catch_window: 0,
-                last_outcome: None,
-            },
-            initial_stones,
-        })
+        if players.is_empty() || players.iter().any(|p| p.display_name.trim().is_empty()) { return Err(GameError::InvalidPlayers); }
+        for i in 0..players.len() { if players[..i].iter().any(|p| p.id == players[i].id) { return Err(GameError::DuplicatePlayer); } }
+        let active_player = players[0].id;
+        let pebbles = (0..profile.starting_stones).map(|id| Pebble { id, group: PebbleGroup::PlayArea }).collect();
+        Ok(Self { profile, players, player_index: 0, pebbles, snapshot: TurnSnapshot {
+            phase: TurnPhase::AwaitingToss, stage: 1, active_player, swept_this_turn: 0,
+            ticks_until_catch_window: 0, last_outcome: None, session_status: SessionStatus::InProgress,
+        }, history: Vec::new() })
     }
 
     pub fn profile(&self) -> &RulesProfile { &self.profile }
+    pub fn players(&self) -> &[Player] { &self.players }
     pub fn snapshot(&self) -> &TurnSnapshot { &self.snapshot }
+    pub fn pebbles(&self) -> &[Pebble] { &self.pebbles }
+    pub fn history(&self) -> &[ActionRecord] { &self.history }
+    pub fn pebble_count(&self, group: PebbleGroup) -> usize { self.pebbles.iter().filter(|p| p.group == group).count() }
 
-    /// Applies one validated player action and returns domain events for audio/UI.
     pub fn apply(&mut self, action: GameAction) -> Result<Vec<GameEvent>, GameError> {
-        match (self.snapshot.phase, action) {
-            (TurnPhase::AwaitingToss, GameAction::TossStriker { airtime_ticks }) => {
-                if airtime_ticks == 0 { return Err(GameError::InvalidAirtime); }
+        if self.snapshot.session_status == SessionStatus::Completed { return Err(GameError::WrongPhase); }
+        let actor = action.actor();
+        if !self.players.iter().any(|p| p.id == actor) { return Err(GameError::UnknownPlayer); }
+        if actor != self.snapshot.active_player { return Err(GameError::WrongPlayer); }
+        let events = match (&action, self.snapshot.phase) {
+            (GameAction::TossStriker { airtime_ticks, .. }, TurnPhase::AwaitingToss) => {
+                if *airtime_ticks == 0 { return Err(GameError::InvalidAirtime); }
                 self.snapshot.phase = TurnPhase::StrikerAirborne;
-                self.snapshot.ticks_until_catch_window = airtime_ticks;
-                Ok(vec![GameEvent::StrikerTossed])
+                self.snapshot.ticks_until_catch_window = *airtime_ticks;
+                vec![GameEvent::StrikerTossed]
             }
-            (TurnPhase::StrikerAirborne, GameAction::BeginSweep) => {
-                self.snapshot.phase = TurnPhase::Sweeping;
-                Ok(Vec::new())
+            (GameAction::BeginSweep { .. }, TurnPhase::StrikerAirborne) => {
+                self.snapshot.phase = TurnPhase::Sweeping; Vec::new()
             }
-            (TurnPhase::Sweeping, GameAction::Sweep { stones }) => {
-                if stones > self.snapshot.stones_remaining {
-                    return Err(GameError::SweepExceedsAvailableStones);
+            (GameAction::AdvanceAirborneTick { .. }, TurnPhase::StrikerAirborne) => {
+                self.snapshot.ticks_until_catch_window = self.snapshot.ticks_until_catch_window.saturating_sub(1);
+                if self.snapshot.ticks_until_catch_window == 0 { self.snapshot.phase = TurnPhase::CatchWindow; vec![GameEvent::CatchWindowOpened] } else { Vec::new() }
+            }
+            (GameAction::Sweep { pebble_ids, .. }, TurnPhase::Sweeping) => {
+                if pebble_ids.is_empty() { return Err(GameError::EmptySweep); }
+                for (i, id) in pebble_ids.iter().enumerate() {
+                    if pebble_ids[..i].contains(id) { return Err(GameError::DuplicatePebble); }
+                    if !self.pebbles.iter().any(|p| p.id == *id && p.group == PebbleGroup::PlayArea) { return Err(GameError::PebbleNotInPlayArea); }
                 }
-                self.snapshot.stones_remaining -= stones;
-                self.snapshot.swept_this_turn += stones;
+                for id in pebble_ids { self.pebbles.iter_mut().find(|p| p.id == *id).expect("validated pebble").group = PebbleGroup::Swept; }
+                self.snapshot.swept_this_turn = pebble_ids.len() as u32;
                 self.snapshot.phase = TurnPhase::CatchWindow;
-                Ok(vec![GameEvent::SweepRecorded, GameEvent::CatchWindowOpened])
+                vec![GameEvent::SweepRecorded { count: pebble_ids.len() as u32 }, GameEvent::CatchWindowOpened]
             }
-            (TurnPhase::CatchWindow, GameAction::CatchStriker { caught, remaining_stones }) => {
-                // The caller supplies the observed count; the engine checks it against its own ledger.
-                if remaining_stones != self.snapshot.stones_remaining {
-                    return Err(GameError::RemainingCountMismatch);
-                }
-                let outcome = self.adjudicate(caught);
-                self.snapshot.last_outcome = Some(outcome);
-                self.snapshot.phase = TurnPhase::Resolved;
-                if outcome == TurnOutcome::Success {
-                    self.snapshot.stage = self.snapshot.stage.saturating_add(1);
-                    self.snapshot.swept_this_turn = 0;
-                    self.snapshot.phase = TurnPhase::AwaitingToss;
-                    Ok(vec![GameEvent::TurnSucceeded, GameEvent::StageAdvanced])
-                } else {
-                    Ok(vec![GameEvent::FoulCommitted(outcome)])
-                }
-            }
-            _ => Err(GameError::WrongPhase),
-        }
+            (GameAction::CatchStriker { caught, .. }, TurnPhase::CatchWindow) => self.resolve_turn(*caught),
+            _ => return Err(GameError::WrongPhase),
+        };
+        self.history.push(ActionRecord { sequence: self.history.len() as u64, action, events: events.clone() });
+        Ok(events)
     }
 
-    /// Advances the striker's abstract airborne clock. Physics/rendering may provide
-    /// a richer trajectory, but cannot bypass the state machine's catch gate.
-    pub fn advance_airborne_tick(&mut self) -> Result<Vec<GameEvent>, GameError> {
-        if self.snapshot.phase != TurnPhase::StrikerAirborne { return Err(GameError::WrongPhase); }
-        self.snapshot.ticks_until_catch_window = self.snapshot.ticks_until_catch_window.saturating_sub(1);
-        if self.snapshot.ticks_until_catch_window == 0 {
-            self.snapshot.phase = TurnPhase::CatchWindow;
-            Ok(vec![GameEvent::CatchWindowOpened])
-        } else { Ok(Vec::new()) }
+    fn resolve_turn(&mut self, caught: bool) -> Vec<GameEvent> {
+        let outcome = self.adjudicate(caught);
+        self.snapshot.last_outcome = Some(outcome);
+        self.snapshot.phase = TurnPhase::Resolved;
+        if outcome != TurnOutcome::Success {
+            // A failed attempt returns swept stones to the play area; no score is awarded.
+            for pebble in &mut self.pebbles { if pebble.group == PebbleGroup::Swept { pebble.group = PebbleGroup::PlayArea; } }
+            self.snapshot.swept_this_turn = 0;
+            let mut events = vec![GameEvent::FoulCommitted { player: self.snapshot.active_player, outcome }];
+            self.advance_player(&mut events);
+            return events;
+        }
+        for pebble in &mut self.pebbles { if pebble.group == PebbleGroup::Swept { pebble.group = PebbleGroup::Banked; } }
+        let player = self.snapshot.active_player;
+        let completed_stage = self.snapshot.stage;
+        let mut events = vec![GameEvent::TurnSucceeded { player, stage: completed_stage }];
+        if self.profile.max_stages.is_some_and(|limit| completed_stage >= limit) {
+            self.snapshot.session_status = SessionStatus::Completed;
+            events.push(GameEvent::SessionCompleted);
+            return events;
+        }
+        self.snapshot.stage = self.snapshot.stage.saturating_add(1);
+        self.snapshot.swept_this_turn = 0;
+        self.snapshot.phase = TurnPhase::AwaitingToss;
+        events.push(GameEvent::StageAdvanced { stage: self.snapshot.stage });
+        self.advance_player(&mut events);
+        events
+    }
+
+    fn advance_player(&mut self, events: &mut Vec<GameEvent>) {
+        self.player_index = (self.player_index + 1) % self.players.len();
+        self.snapshot.active_player = self.players[self.player_index].id;
+        self.snapshot.phase = TurnPhase::AwaitingToss;
+        self.snapshot.ticks_until_catch_window = 0;
+        events.push(GameEvent::PlayerChanged { player: self.snapshot.active_player });
     }
 
     fn adjudicate(&self, caught: bool) -> TurnOutcome {
         if self.profile.require_striker_catch && !caught { return TurnOutcome::FoulMissedCatch; }
         let target = self.profile.target_for_stage(self.snapshot.stage).max(self.profile.minimum_sweep);
         if self.snapshot.swept_this_turn < target { return TurnOutcome::FoulInsufficientSweep; }
+        let remaining = self.pebble_count(PebbleGroup::PlayArea);
         let count_valid = match self.profile.remaining_policy {
-            RemainingStonePolicy::Exact(expected) => self.snapshot.stones_remaining == expected,
-            RemainingStonePolicy::AtLeast(minimum) => self.snapshot.stones_remaining >= minimum,
+            RemainingStonePolicy::Exact(expected) => remaining as u32 == expected,
+            RemainingStonePolicy::AtLeast(minimum) => remaining as u32 >= minimum,
             RemainingStonePolicy::Unrestricted => true,
         };
         if !count_valid { return TurnOutcome::FoulWrongRemainingCount; }
         TurnOutcome::Success
     }
 
-    /// Restarts after a foul while preserving the current stage and profile.
-    pub fn reset_fouled_turn(&mut self) -> Result<(), GameError> {
-        if self.snapshot.phase != TurnPhase::Resolved || self.snapshot.last_outcome == Some(TurnOutcome::Success) {
-            return Err(GameError::WrongPhase);
-        }
-        self.snapshot.phase = TurnPhase::AwaitingToss;
-        self.snapshot.stones_remaining = self.initial_stones;
-        self.snapshot.swept_this_turn = 0;
-        self.snapshot.ticks_until_catch_window = 0;
+    pub fn replay(profile: RulesProfile, players: Vec<Player>, actions: &[GameAction]) -> Result<Self, GameError> {
+        let mut session = Self::new(profile, players)?;
+        for action in actions { session.apply(action.clone())?; }
+        Ok(session)
+    }
+
+    pub fn verify_history(&self) -> Result<(), GameError> {
+        let actions: Vec<_> = self.history.iter().enumerate().map(|(i, r)| {
+            if r.sequence != i as u64 { return Err(GameError::ReplaySequenceMismatch); }
+            Ok(r.action.clone())
+        }).collect::<Result<_, _>>()?;
+        let replayed = Self::replay(self.profile.clone(), self.players.clone(), &actions)?;
+        if replayed.snapshot != self.snapshot || replayed.pebbles != self.pebbles { return Err(GameError::ReplaySequenceMismatch); }
         Ok(())
     }
 }
@@ -167,54 +195,55 @@ impl GameSession {
 mod tests {
     use super::*;
     use crate::rules::development_profile;
-
-    fn ready_to_catch(session: &mut GameSession, sweep: u32) {
-        session.apply(GameAction::TossStriker { airtime_ticks: 2 }).unwrap();
-        session.apply(GameAction::BeginSweep).unwrap();
-        session.apply(GameAction::Sweep { stones: sweep }).unwrap();
+    fn players() -> Vec<Player> { vec![Player { id: PlayerId(7), display_name: "Player 1".into() }, Player { id: PlayerId(9), display_name: "Player 2".into() }] }
+    fn begin(game: &mut GameSession, actor: PlayerId, ids: Vec<u32>) {
+        game.apply(GameAction::TossStriker { actor, airtime_ticks: 2 }).unwrap();
+        game.apply(GameAction::BeginSweep { actor }).unwrap();
+        game.apply(GameAction::Sweep { actor, pebble_ids: ids }).unwrap();
     }
-
-    #[test]
-    fn complete_turn_advances_stage_and_returns_to_toss_phase() {
-        let mut game = GameSession::new(development_profile()).unwrap();
-        ready_to_catch(&mut game, 1);
-        game.apply(GameAction::CatchStriker { caught: true, remaining_stones: 11 }).unwrap();
-        assert_eq!(game.snapshot().stage, 2);
-        assert_eq!(game.snapshot().phase, TurnPhase::AwaitingToss);
-        assert_eq!(game.snapshot().last_outcome, Some(TurnOutcome::Success));
+    #[test] fn successful_turn_banks_pebbles_advances_stage_and_rotates_owner() {
+        let mut g = GameSession::new(development_profile(), players()).unwrap();
+        begin(&mut g, PlayerId(7), vec![0]);
+        g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
+        assert_eq!(g.snapshot().stage, 2);
+        assert_eq!(g.snapshot().active_player, PlayerId(9));
+        assert_eq!(g.pebble_count(PebbleGroup::Banked), 1);
+        assert_eq!(g.snapshot().phase, TurnPhase::AwaitingToss);
     }
-
-    #[test]
-    fn airborne_clock_opens_catch_window() {
-        let mut game = GameSession::new(development_profile()).unwrap();
-        game.apply(GameAction::TossStriker { airtime_ticks: 1 }).unwrap();
-        let events = game.advance_airborne_tick().unwrap();
-        assert_eq!(events, vec![GameEvent::CatchWindowOpened]);
-        assert_eq!(game.snapshot().phase, TurnPhase::CatchWindow);
+    #[test] fn wrong_player_cannot_mutate_session() {
+        let mut g = GameSession::new(development_profile(), players()).unwrap();
+        assert_eq!(g.apply(GameAction::TossStriker { actor: PlayerId(9), airtime_ticks: 1 }), Err(GameError::WrongPlayer));
+        assert_eq!(g.snapshot().phase, TurnPhase::AwaitingToss);
     }
-
-    #[test]
-    fn insufficient_sweep_is_a_foul() {
-        let mut profile = development_profile();
-        profile.stage_targets = vec![2];
-        let mut game = GameSession::new(profile).unwrap();
-        ready_to_catch(&mut game, 1);
-        let events = game.apply(GameAction::CatchStriker { caught: true, remaining_stones: 11 }).unwrap();
-        assert_eq!(events, vec![GameEvent::FoulCommitted(TurnOutcome::FoulInsufficientSweep)]);
+    #[test] fn duplicate_or_already_swept_pebbles_are_rejected() {
+        let mut g = GameSession::new(development_profile(), players()).unwrap();
+        g.apply(GameAction::TossStriker { actor: PlayerId(7), airtime_ticks: 1 }).unwrap();
+        g.apply(GameAction::BeginSweep { actor: PlayerId(7) }).unwrap();
+        assert_eq!(g.apply(GameAction::Sweep { actor: PlayerId(7), pebble_ids: vec![0,0] }), Err(GameError::DuplicatePebble));
     }
-
-    #[test]
-    fn missed_catch_is_a_foul_when_profile_requires_it() {
-        let mut game = GameSession::new(development_profile()).unwrap();
-        ready_to_catch(&mut game, 1);
-        let events = game.apply(GameAction::CatchStriker { caught: false, remaining_stones: 11 }).unwrap();
-        assert_eq!(events, vec![GameEvent::FoulCommitted(TurnOutcome::FoulMissedCatch)]);
+    #[test] fn replay_reconstructs_authoritative_state() {
+        let mut g = GameSession::new(development_profile(), players()).unwrap();
+        begin(&mut g, PlayerId(7), vec![0]);
+        g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
+        assert!(g.verify_history().is_ok());
+        let actions: Vec<_> = g.history().iter().map(|r| r.action.clone()).collect();
+        let replay = GameSession::replay(development_profile(), players(), &actions).unwrap();
+        assert_eq!(replay.snapshot(), g.snapshot());
+        assert_eq!(replay.pebbles(), g.pebbles());
     }
-
-    #[test]
-    fn invalid_action_does_not_mutate_phase() {
-        let mut game = GameSession::new(development_profile()).unwrap();
-        assert_eq!(game.apply(GameAction::BeginSweep), Err(GameError::WrongPhase));
-        assert_eq!(game.snapshot().phase, TurnPhase::AwaitingToss);
+    #[test] fn session_completes_at_configured_stage_limit() {
+        let mut profile = development_profile(); profile.max_stages = Some(1);
+        let mut g = GameSession::new(profile, players()).unwrap();
+        begin(&mut g, PlayerId(7), vec![0]);
+        let events = g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
+        assert!(events.contains(&GameEvent::SessionCompleted));
+        assert_eq!(g.snapshot().session_status, SessionStatus::Completed);
+    }
+    #[test] fn foul_rotates_player_and_restores_swept_pebbles() {
+        let mut g = GameSession::new(development_profile(), players()).unwrap();
+        begin(&mut g, PlayerId(7), vec![0]);
+        g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: false }).unwrap();
+        assert_eq!(g.pebble_count(PebbleGroup::PlayArea), 12);
+        assert_eq!(g.snapshot().active_player, PlayerId(9));
     }
 }

@@ -27,5 +27,6 @@ The GitHub Pages site root now hosts the playable Next.js/React Three Fiber clie
 - [Rules profiles and gameplay state machine](rules-and-state-machine.md)
 - [Replay and multiplayer protocol](replay-and-multiplayer-protocol.md)
 - [Match server](match-server.md)
+- [Persistent multiplayer storage](persistent-multiplayer.md)
 - [Release process](release-process.md)
 - [Source repository](https://github.com/263titan/Nhodo-Game)

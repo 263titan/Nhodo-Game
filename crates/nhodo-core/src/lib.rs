@@ -2,8 +2,10 @@
 //! Rendering, browser APIs and UI concerns deliberately live outside this crate.
 
 pub mod game;
+pub mod protocol;
 pub mod rules;
-pub use game::{GameAction, GameError, GameEvent, GameSession, TurnOutcome, TurnPhase, TurnSnapshot};
+pub use game::{GameAction, GameError, GameEvent, GameSession, Player, PlayerId, Pebble, PebbleGroup, SessionStatus, TurnOutcome, TurnPhase, TurnSnapshot};
+pub use protocol::{AuthoritativeCommand, PlayerResult, ReplayEnvelope, ReplayError, SessionSummary, ENGINE_VERSION, REPLAY_FORMAT_VERSION};
 pub use rules::{RemainingStonePolicy, RulesProfile};
 
 use core::ops::{Add, AddAssign, Mul, Sub};
@@ -179,3 +181,13 @@ mod tests {
         assert_eq!(sim.advance(f32::NAN).steps, 0);
     }
 }
+
+/// Stable C-compatible ABI version exposed to WebAssembly hosts.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn nhodo_abi_version() -> u32 { 1 }
+
+/// Serialized replay protocol version exposed to WebAssembly hosts.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn nhodo_replay_format_version() -> u32 { protocol::REPLAY_FORMAT_VERSION }

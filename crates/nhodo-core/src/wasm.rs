@@ -190,3 +190,56 @@ impl WasmSession {
         self.inner.borrow().history().len() as u32
     }
 }
+
+
+/// JS-facing handle for the dedicated two-phase Nhodo round model.
+#[derive(Clone)]
+#[wasm_bindgen]
+pub struct WasmNhodoRound {
+    inner: Rc<RefCell<crate::nhodo_round::NhodoRound>>,
+}
+
+#[wasm_bindgen]
+impl WasmNhodoRound {
+    /// Creates a round from JSON: { "starting_vana": 12, "stage_limit": null }.
+    #[wasm_bindgen(constructor)]
+    pub fn new(config_json: &str) -> Result<WasmNhodoRound, JsValue> {
+        #[derive(serde::Deserialize)]
+        struct Config {
+            starting_vana: u32,
+            stage_limit: Option<u32>,
+        }
+        let config: Config = serde_json::from_str(config_json)
+            .map_err(|error| JsValue::from_str(&format!("Invalid Nhodo round config: {error}")))?;
+        let round = crate::nhodo_round::NhodoRound::new(config.starting_vana, config.stage_limit)
+            .map_err(|error| JsValue::from_str(&format!("Could not create Nhodo round: {error:?}")))?;
+        Ok(Self { inner: Rc::new(RefCell::new(round)) })
+    }
+
+    /// Returns the authoritative round snapshot as JSON.
+    pub fn snapshot_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.inner.borrow().snapshot())
+            .map_err(|error| JsValue::from_str(&format!("Snapshot encoding failed: {error}")))
+    }
+
+    /// Returns all vana and their current physical ledger location as JSON.
+    pub fn vana_json(&self) -> Result<String, JsValue> {
+        serde_json::to_string(self.inner.borrow().vana())
+            .map_err(|error| JsValue::from_str(&format!("Vana encoding failed: {error}")))
+    }
+
+    /// Applies a RoundAction JSON value and returns emitted events as JSON.
+    pub fn apply_action_json(&self, action_json: &str) -> Result<String, JsValue> {
+        let action: crate::nhodo_round::RoundAction = serde_json::from_str(action_json)
+            .map_err(|error| JsValue::from_str(&format!("Invalid Nhodo action: {error}")))?;
+        let events = self.inner.borrow_mut().apply(action)
+            .map_err(|error| JsValue::from_str(&format!("Nhodo action rejected: {error:?}")))?;
+        serde_json::to_string(&events)
+            .map_err(|error| JsValue::from_str(&format!("Events encoding failed: {error}")))
+    }
+
+    /// Returns the number of accepted actions.
+    pub fn history_len(&self) -> u32 {
+        self.inner.borrow().history().len() as u32
+    }
+}

@@ -11,7 +11,10 @@ pub use game::{
     GameAction, GameError, GameEvent, GameSession, Pebble, PebbleGroup, Player, PlayerId,
     SessionStatus, TurnOutcome, TurnPhase, TurnSnapshot,
 };
-pub use nhodo_round::{FoulReason, NhodoRound, RoundAction, RoundError, RoundEvent, RoundPhase, RoundSnapshot, Vana, VanaLocation};
+pub use nhodo_round::{
+    FoulReason, NhodoRound, RoundAction, RoundError, RoundEvent, RoundPhase, RoundSnapshot, Vana,
+    VanaLocation,
+};
 pub use protocol::{
     AuthoritativeCommand, AuthoritativeUpdate, ENGINE_VERSION, MatchAuthority, PlayerResult,
     REPLAY_FORMAT_VERSION, ReplayEnvelope, ReplayError, SessionSummary,

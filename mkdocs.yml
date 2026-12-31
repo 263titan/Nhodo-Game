@@ -17,6 +17,9 @@ nav:
   - Overview: index.md
   - Architecture: architecture.md
   - Rules and state machine: rules-and-state-machine.md
-  - Release process: release-process.md\n  - Repository governance: repository-governance.md
+  - Replay and multiplayer protocol: replay-and-multiplayer-protocol.md
+  - Match server: ../services/nhodo-match-server/README.md
+  - Release process: release-process.md
+  - Repository governance: repository-governance.md
   - Source README: https://github.com/263titan/Nhodo-Game/blob/main/README.md
 strict: true

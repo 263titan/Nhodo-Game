@@ -122,6 +122,14 @@ export function GameClient() {
   }, [state.phase, state.ticksUntilCatch, dispatch]);
 
   useEffect(() => {
+    if (state.phase !== "ExtractionCatch" && state.phase !== "SweepCatch") return;
+    const timer = window.setTimeout(() => {
+      dispatch({ CatchAmai: { caught: false } });
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [state.phase, dispatch]);
+
+  useEffect(() => {
     if (state.lastFoul) setNotice(foulCopy(state.lastFoul));
   }, [state.lastFoul]);
 
@@ -145,7 +153,7 @@ export function GameClient() {
     setState(createRound(12));
     setSelectedBankIds([]);
     setNotice("Amai ready. Your first scoop starts the round.");
-    setEngine("typescript");
+    setEngine("loading");
     void (async () => {
       const mod = await loadNhodoWasm();
       if (!mod?.WasmNhodoRound) return;
@@ -250,7 +258,7 @@ export function GameClient() {
 
           <div className="action-area">
             {(state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss") && (
-              <button className="primary-action" type="button" onClick={() => dispatch({ TossAmai: { airtime_ticks: 8 } })}>
+              <button className="primary-action" type="button" onClick={() => dispatch({ TossAmai: { airtime_ticks: 8 } })} disabled={engine === "loading"}>
                 <span>↑</span> TOSS THE AMAI
               </button>
             )}

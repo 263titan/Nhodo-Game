@@ -33,6 +33,6 @@ jobs:
           cargo install cargo-audit --locked
           cargo install cargo-deny --locked
       - name: Audit known vulnerabilities
-        run: cargo audit --locked
+        run: cargo audit
       - name: Check dependency policy
-        run: cargo deny --locked check
+        run: cargo deny check

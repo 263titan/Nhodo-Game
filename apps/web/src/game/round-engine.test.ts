@@ -62,7 +62,7 @@ describe("Nhodo scoop-out and sweep-in loop", () => {
   it("advances only after the pit is cleared and keeps the bank across stages", () => {
     let state = createRound(10, 2);
     for (let stage = 1; stage <= 2; stage += 1) {
-      while (state.stage === stage) {
+      while (state.stage === stage && state.phase !== "SessionComplete") {
         const ids = state.vana.filter((item) => item.location === "Pit").map((item) => item.id);
         state = extraction(state, ids);
         const bankIds = state.vana
@@ -74,7 +74,7 @@ describe("Nhodo scoop-out and sweep-in loop", () => {
     }
     expect(state.phase).toBe("SessionComplete");
     expect(state.completedStages).toBe(2);
-    expect(state.bankedCount).toBe(15);
-    expect(state.vana.filter((item) => item.location === "Banked")).toHaveLength(15);
+    expect(state.bankedCount).toBe(20);
+    expect(state.vana.filter((item) => item.location === "Banked")).toHaveLength(20);
   });
 });

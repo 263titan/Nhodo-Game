@@ -269,7 +269,20 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
         {vana.filter((item) => item.location !== "Banked").map((item) => {
           const isHeld = item.location === "Held";
           const index = isHeld ? held.findIndex((stone) => stone.id === item.id) : item.id;
-          return <Pebble key={item.id} item={item} index={index} held={isHeld} selected={selectedBankIds.includes(item.id)} interactive={isHeld ? canBank : canExtract} onSelect={() => isHeld ? onSelectBank(item.id) : onExtract(item.id)} onHandMove={moveHand} />;
+          return (
+            <Pebble
+              key={item.id}
+              item={item}
+              index={index}
+              held={isHeld}
+              selected={selectedBankIds.includes(item.id)}
+              interactive={isHeld ? canBank : canExtract}
+              onSelect={() =>
+                isHeld ? onSelectBank(item.id) : onExtract(item.id)
+              }
+              onHandMove={moveHand}
+            />
+          );
         })}
         <Amai airborne={airborne} airtimeTicks={airtimeTicks} />
         <MovingHand target={handTarget} phase={phase} tutorialMode={tutorialMode} />

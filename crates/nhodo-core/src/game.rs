@@ -42,6 +42,7 @@ pub enum GameError {
     WrongPhase,
     InvalidAirtime,
     SweepExceedsAvailableStones,
+    RemainingCountMismatch,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +108,7 @@ impl GameSession {
             (TurnPhase::CatchWindow, GameAction::CatchStriker { caught, remaining_stones }) => {
                 // The caller supplies the observed count; the engine checks it against its own ledger.
                 if remaining_stones != self.snapshot.stones_remaining {
-                    return Err(GameError::SweepExceedsAvailableStones);
+                    return Err(GameError::RemainingCountMismatch);
                 }
                 let outcome = self.adjudicate(caught);
                 self.snapshot.last_outcome = Some(outcome);

@@ -26,12 +26,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Set up Node.js for project-aware linting
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install web dependencies for import resolution
+        working-directory: apps/web
+        run: npm ci
+
       - name: Run Super-Linter
         uses: super-linter/super-linter@2da136927bd4a73596db63044b504547c62cb854
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEFAULT_BRANCH: main
           VALIDATE_ALL_CODEBASE: true
+          FILTER_REGEX_EXCLUDE: (^|/)apps/web/next-env\\.d\\.ts$
 
           # JavaScript / TypeScript.
           VALIDATE_JAVASCRIPT_ES: true

@@ -49,10 +49,21 @@ impl Stone {
 
 /// Simulation tuning in game-world units and seconds.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PhysicsConfig { pub fixed_dt: f32, pub linear_damping: f32, pub restitution: f32, pub max_substeps: u32 }
+pub struct PhysicsConfig { pub fixed_dt: f32, pub linear_damping: f32, pub restitution: f32, pub max_substeps: u32, pub bounds: Option<ArenaBounds> }
+
+/// Axis-aligned playable ground-plane boundary. Pebble centres remain inside radius-adjusted bounds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ArenaBounds { pub min: Vec2, pub max: Vec2 }
+
+impl ArenaBounds {
+    fn is_valid(self) -> bool {
+        self.min.x.is_finite() && self.min.y.is_finite() && self.max.x.is_finite() && self.max.y.is_finite()
+            && self.min.x < self.max.x && self.min.y < self.max.y
+    }
+}
 
 impl Default for PhysicsConfig {
-    fn default() -> Self { Self { fixed_dt: 1.0 / 120.0, linear_damping: 2.8, restitution: 0.42, max_substeps: 16 } }
+    fn default() -> Self { Self { fixed_dt: 1.0 / 120.0, linear_damping: 2.8, restitution: 0.42, max_substeps: 16, bounds: Some(ArenaBounds { min: Vec2::new(-5.0, -5.0), max: Vec2::new(5.0, 5.0) }) } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -69,6 +80,7 @@ impl Simulation {
             linear_damping: config.linear_damping.max(0.0),
             restitution: config.restitution.clamp(0.0, 1.0),
             max_substeps: config.max_substeps.max(1),
+            bounds: config.bounds.filter(|bounds| bounds.is_valid()),
         };
         Self { stones: Vec::new(), config, accumulator: 0.0 }
     }
@@ -104,15 +116,40 @@ impl Simulation {
     }
 
     fn fixed_update(&mut self, dt: f32) {
-        let damping = (-self.config.linear_damping * dt).exp();
+        // Adaptive microsteps limit travel per collision solve to reduce fast-pebble tunnelling.
+        let max_speed = self.stones.iter().filter(|stone| stone.is_active).map(|stone| stone.velocity.length()).fold(0.0_f32, f32::max);
+        let min_diameter = self.stones.iter().filter(|stone| stone.is_active).map(|stone| stone.radius * 2.0).fold(f32::INFINITY, f32::min);
+        let safe_distance = if min_diameter.is_finite() { (min_diameter * 0.45).max(0.005) } else { 1.0 };
+        let microsteps = ((max_speed * dt / safe_distance).ceil() as u32).clamp(1, 16);
+        let micro_dt = dt / microsteps as f32;
+        let damping = (-self.config.linear_damping * micro_dt).exp();
+        for _ in 0..microsteps {
+            self.integrate_microstep(micro_dt, damping);
+        }
+    }
+
+    fn integrate_microstep(&mut self, dt: f32, damping: f32) {
         for stone in &mut self.stones {
             if stone.is_active {
                 stone.position += stone.velocity * dt;
+                self.resolve_boundary(stone);
                 stone.velocity = stone.velocity * damping;
                 if stone.velocity.length_squared() < 1.0e-6 { stone.velocity = Vec2::ZERO; }
             }
         }
         self.solve_collisions();
+    }
+
+    fn resolve_boundary(&self, stone: &mut Stone) {
+        let Some(bounds) = self.config.bounds else { return; };
+        let min_x = bounds.min.x + stone.radius;
+        let max_x = bounds.max.x - stone.radius;
+        let min_y = bounds.min.y + stone.radius;
+        let max_y = bounds.max.y - stone.radius;
+        if stone.position.x < min_x { stone.position.x = min_x; if stone.velocity.x < 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
+        if stone.position.x > max_x { stone.position.x = max_x; if stone.velocity.x > 0.0 { stone.velocity.x = -stone.velocity.x * self.config.restitution; } }
+        if stone.position.y < min_y { stone.position.y = min_y; if stone.velocity.y < 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
+        if stone.position.y > max_y { stone.position.y = max_y; if stone.velocity.y > 0.0 { stone.velocity.y = -stone.velocity.y * self.config.restitution; } }
     }
 
     fn solve_collisions(&mut self) {
@@ -175,6 +212,21 @@ mod tests {
         sim.advance(1.0 / 120.0);
         let distance = (sim.stones()[1].position - sim.stones()[0].position).length();
         assert!(distance >= 0.999);
+    }
+
+    #[test]
+    fn arena_bounds_contain_and_bounce_fast_pebbles() {
+        let mut sim = Simulation::new(PhysicsConfig {
+            fixed_dt: 1.0 / 120.0,
+            linear_damping: 0.0,
+            restitution: 1.0,
+            max_substeps: 16,
+            bounds: Some(ArenaBounds { min: Vec2::new(-1.0, -1.0), max: Vec2::new(1.0, 1.0) }),
+        });
+        sim.add_stone(Stone { id: StoneId(1), position: Vec2::new(0.0, 0.0), velocity: Vec2::new(200.0, 0.0), radius: 0.1, is_active: true });
+        sim.advance(1.0 / 120.0);
+        assert!(sim.stones()[0].position.x <= 0.9001);
+        assert!(sim.stones()[0].velocity.x < 0.0);
     }
 
     #[test]

@@ -490,6 +490,9 @@ mod tests {
             pebble_ids: ids,
         })
         .unwrap();
+        for _ in 0..2 {
+            game.apply(GameAction::AdvanceAirborneTick { actor }).unwrap();
+        }
     }
     #[test]
     fn successful_turn_banks_pebbles_advances_stage_and_rotates_owner() {

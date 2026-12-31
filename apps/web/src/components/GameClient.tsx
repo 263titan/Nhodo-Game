@@ -71,6 +71,7 @@ function phaseCopy(phase: RoundState["phase"]) {
 export function GameClient() {
   const [state, setState] = useState<RoundState>(() => createRound(12));
   const [selectedBankIds, setSelectedBankIds] = useState<number[]>([]);
+  const [airtimeTicks, setAirtimeTicks] = useState(8);
   const [notice, setNotice] = useState("Amai ready. Your first scoop starts the round.");
   const [engine, setEngine] = useState<"loading" | "wasm" | "typescript">("loading");
   const wasmRef = useRef<WasmNhodoRoundHandle | null>(null);
@@ -145,6 +146,11 @@ export function GameClient() {
   const exactBankSelection = selectedBankIds.length === state.bankTarget;
   const catchReady = state.phase === "ExtractionCatch" || state.phase === "SweepCatch";
 
+  function toss(airtime: number) {
+    setAirtimeTicks(airtime);
+    dispatch({ TossAmai: { airtime_ticks: airtime } });
+  }
+
   function toggleBank(id: number) {
     setSelectedBankIds((current) => current.includes(id)
       ? current.filter((value) => value !== id)
@@ -197,9 +203,10 @@ export function GameClient() {
           <section className="earth-board scene-board" aria-label="Nhodo playing ground">
             <NhodoScene
               phase={state.phase}
+              airtimeTicks={airtimeTicks}
               vana={state.vana}
               selectedBankIds={selectedBankIds}
-              onToss={(airtimeTicks) => dispatch({ TossAmai: { airtime_ticks: airtimeTicks } })}
+              onToss={toss}
               onExtract={(id) => dispatch({ Extract: { vana_ids: [id] } })}
               onSelectBank={toggleBank}
             />
@@ -253,7 +260,7 @@ export function GameClient() {
 
           <div className="action-area">
             {(state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss") && (
-              <button className="primary-action" type="button" onClick={() => dispatch({ TossAmai: { airtime_ticks: 8 } })} disabled={engine === "loading"}>
+              <button className="primary-action" type="button" onClick={() => toss(8)} disabled={engine === "loading"}>
                 <span>↑</span> TOSS THE AMAI
               </button>
             )}

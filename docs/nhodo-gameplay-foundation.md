@@ -45,12 +45,10 @@ All non-banked extracted pebbles return to the pit. The banked pebbles remain ou
 
 The stage target is the number of pebbles deliberately retained outside the pit per successful sweep-in:
 
-| Stage        | Required bank per successful sweep-in |
-| ------------ | ------------------------------------: |
-| 1            |                                     1 |
-| 2            |                                     2 |
-| 3            |                                     3 |
-| Later stages | Continue the configured progression   |
+- **Stage 1:** bank 1 pebble per successful sweep-in.
+- **Stage 2:** bank 2 pebbles per successful sweep-in.
+- **Stage 3:** bank 3 pebbles per successful sweep-in.
+- **Later stages:** continue the configured progression.
 
 A stage is cleared when no unbanked pebbles remain in the pit and no extracted batch remains unresolved. The next stage then begins with a fresh configured set of small pebbles. The game must not advance a stage merely because one toss-and-catch action succeeded.
 

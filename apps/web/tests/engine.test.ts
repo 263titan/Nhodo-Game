@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  advanceTick,
-  bankedByPlayer,
-  beginSweep,
-  createGame,
-  resolveCatch,
-  sweepStone,
-  tossStriker,
-} from "../src/game/engine.ts";
+import { advanceTick, bankedByPlayer, beginSweep, createGame, resolveCatch, sweepStone, tossStriker } from "../src/game/engine.ts";
 
 describe("Nhodo web game engine", () => {
   it("completes a successful turn and banks a pebble", () => {

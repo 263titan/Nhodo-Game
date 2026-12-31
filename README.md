@@ -2,7 +2,7 @@
 
 A modern digital interpretation of the traditional Southern African pebble game.
 
-**Status:** active engine development. The Rust core now includes configurable rules profiles, player-owned sessions, pebble-group accounting and deterministic action replay. Native and WebAssembly quality gates, security scans, documentation deployment and tagged release automation are configured; first green runs are still pending.
+**Status:** active engine and multiplayer development. The Rust core now supports configurable rules profiles, repeated timed sweeps, player-owned sessions, pebble-group accounting, versioned replay verification, arena boundaries and pit capture geometry. An initial authenticated HTTP match host is implemented; it is currently single-process and in-memory. CI verification is still pending.
 
 ## Engineering direction
 
@@ -10,7 +10,7 @@ A modern digital interpretation of the traditional Southern African pebble game.
 - Fixed-step simulation, deterministic iteration and automated tests are foundational requirements.
 - Regional and household rule variants must be explicit, configurable profiles—not assumptions hard-coded into the engine.
 - TypeScript and HTML5 provide the client interface; Three.js / React Three Fiber provide 3D presentation.
-- Next.js and Node.js services are optional application infrastructure for accounts, matchmaking and leaderboards.
+- The Rust match service is the initial authoritative multiplayer host; account identity, persistent matchmaking and leaderboards will integrate through separate infrastructure.
 - Optimize from profiling, not guesswork.
 
 ## Workspace

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, env, net::SocketAddr, sync::Arc};
 use tokio::sync::RwLock;
 
-mod postgres;
+pub mod postgres;
 
 #[derive(Clone)]
 struct AppState {

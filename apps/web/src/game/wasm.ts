@@ -40,9 +40,7 @@ export async function loadNhodoWasm(): Promise<WasmModule | null> {
     const paths = ["/Nhodo-Game/wasm/nhodo_core.js", "/wasm/nhodo_core.js"];
     for (const path of paths) {
       try {
-        const mod = (await import(
-          /* webpackIgnore: true */ path
-        )) as WasmModule;
+        const mod = (await import(/* webpackIgnore: true */ path)) as WasmModule;
         await mod.default();
         return mod;
       } catch {

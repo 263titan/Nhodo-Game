@@ -21,9 +21,9 @@ type Props = {
 
 const stonePalette = ["#c5ad87", "#9d8b70", "#d0b38b", "#887a65", "#b69b76", "#a58b6a"];
 
-function Pebble({ item, index, held, selected, interactive, onSelect }: {
+function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove }: {
   item: Vana; index: number; held: boolean; selected: boolean;
-  interactive: boolean; onSelect: () => void;
+  interactive: boolean; onSelect: () => void; onHandMove: (event: ThreeEvent<PointerEvent>) => void;
 }) {
   const position = useMemo<[number, number, number]>(() => {
     if (held) return [((index % 5) - 2) * 0.24, 0.52 + Math.floor(index / 5) * 0.08, 1.05];
@@ -44,6 +44,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect }: {
         event.stopPropagation();
         onSelect();
       }}
+      onPointerMove={onHandMove}
       onClick={(event) => event.stopPropagation()}
     >
       <dodecahedronGeometry args={[1, 1]} />
@@ -167,8 +168,8 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
           <planeGeometry args={[5.45, 4.45]} />
           <meshBasicMaterial transparent opacity={0} />
         </mesh>
-        {pit.map((item, index) => <Pebble key={item.id} item={item} index={index} held={false} selected={false} interactive={canExtract} onSelect={() => onExtract(item.id)} />)}
-        {held.map((item, index) => <Pebble key={item.id} item={item} index={index} held selected={selectedBankIds.includes(item.id)} interactive={canBank} onSelect={() => onSelectBank(item.id)} />)}
+        {pit.map((item, index) => <Pebble key={item.id} item={item} index={index} held={false} selected={false} interactive={canExtract} onSelect={() => onExtract(item.id)} onHandMove={moveHand} />)}
+        {held.map((item, index) => <Pebble key={item.id} item={item} index={index} held selected={selectedBankIds.includes(item.id)} interactive={canBank} onSelect={() => onSelectBank(item.id)} onHandMove={moveHand} />)}
         <Amai airborne={airborne} airtimeTicks={airtimeTicks} />
         <MovingHand target={handTarget} />
       </group>

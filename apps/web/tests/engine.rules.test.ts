@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  advanceTick,
-  beginSweep,
-  createGame,
-  resolveCatch,
-  sweepStone,
-  tossStriker,
-} from "../src/game/engine.ts";
+import { advanceTick, beginSweep, createGame, resolveCatch, sweepStone, tossStriker } from "../src/game/engine.ts";
 
 describe("engine edge cases", () => {
   it("rejects sweep before begin sweep", () => {

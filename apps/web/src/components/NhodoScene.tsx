@@ -7,7 +7,6 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { RoundPhase, Vana } from "@/game/round-engine";
-import { playStoneContact } from "@/game/stone-audio";
 import { airtimeTicksFromDrag, amaiFlightDurationSeconds, sampleAmaiFlight } from "@/game/toss-physics";
 
 type Props = {
@@ -113,7 +112,6 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
       onPointerDown={(event) => {
         if (!interactive) return;
         event.stopPropagation();
-        playStoneContact(item.id);
         onSelect();
       }}
       onPointerMove={onHandMove}
@@ -225,7 +223,6 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
     event.stopPropagation();
     const distance = gestureStart.current - event.nativeEvent.clientY;
     gestureStart.current = null;
-    playStoneContact(13);
     onToss(airtimeTicksFromDrag(distance));
   };
   return (

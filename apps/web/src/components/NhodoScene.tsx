@@ -81,7 +81,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
     if (held) return new THREE.Vector3(((index % 5) - 2) * 0.24, 0.52 + Math.floor(index / 5) * 0.08, 1.05);
     const angle = index * 2.39996;
     const radius = 0.28 + (index % 4) * 0.19;
-    return new THREE.Vector3(Math.cos(angle) * radius, 0.48 + (index % 3) * 0.035, Math.sin(angle) * radius);
+    return new THREE.Vector3(Math.cos(angle) * radius, 0.32 + (index % 3) * 0.025, Math.sin(angle) * radius);
   }, [held, index]);
   const rotation = useMemo(() => new THREE.Euler(0.2 + index * 0.11, index * 0.7, index * 0.31), [index]);
   const geometry = useMemo(() => makeStoneGeometry(item.id, 1), [item.id]);
@@ -153,7 +153,7 @@ function MovingHand({ target, phase, tutorialMode }: { target: MutableRefObject<
     position.lerp(desired, 1 - Math.exp(-delta * 15));
     hand.current.rotation.z = THREE.MathUtils.clamp(-0.22 - velocityX * 0.16, -0.48, 0.12);
     hand.current.rotation.x = THREE.MathUtils.clamp(velocityZ * 0.12, -0.18, 0.18);
-    previous.current.copy(target.current);
+    previous.current.copy(desired);
   });
   return (
     <group ref={hand} position={[1.05, 0.55, 1.48]} rotation={[0, 0, -0.22]}>
@@ -253,11 +253,11 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
           <planeGeometry args={[5.5, 4.5]} />
           <meshStandardMaterial color="#806044" roughness={1} />
         </mesh>
-        <mesh position={[-0.12, 0.34, -0.04]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <mesh position={[-0.12, 0.22, -0.04]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <primitive object={pitFloor} attach="geometry" />
           <meshStandardMaterial color="#35291f" roughness={1} />
         </mesh>
-        <mesh position={[-0.12, 0.38, -0.04]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
+        <mesh position={[-0.12, 0.28, -0.04]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
           <primitive object={pitRim} attach="geometry" />
           <meshStandardMaterial color="#b18b5f" roughness={0.9} />
         </mesh>

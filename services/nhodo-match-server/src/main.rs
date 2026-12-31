@@ -282,7 +282,10 @@ mod tests {
         if let Some(token) = token {
             builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
-        let body = body.map_or_else(Body::empty, |value| Body::from(value.to_string()));
+        let body = body.map_or_else(Body::empty, |value| {
+            builder = builder.header(header::CONTENT_TYPE, "application/json");
+            Body::from(value.to_string())
+        });
         router.oneshot(builder.body(body).unwrap()).await.unwrap().status()
     }
 

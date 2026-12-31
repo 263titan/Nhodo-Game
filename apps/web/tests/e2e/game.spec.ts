@@ -9,7 +9,8 @@ test("mobile player can complete the two-toss Nhodo loop", async ({ page }) => {
   await expect(page.locator(".nhodo-scene canvas")).toBeVisible();
 
   await page.getByText("Learn the two-toss rhythm").click();
-  await expect(page.getByText(/Scoop out:/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Scoop out" })).toBeVisible();
+  await expect(page.getByText(/SCENE DEMONSTRATION/)).toBeVisible();
 
   await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
   await page.getByRole("button", { name: "Scoop vana 1" }).click();

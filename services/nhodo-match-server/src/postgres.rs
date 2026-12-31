@@ -4,10 +4,9 @@
 //! The in-memory MatchAuthority is reconstructed from the append-only ledger;
 //! PostgreSQL, not a process-local cache, is the source of truth.
 use nhodo_core::{
-    AuthoritativeCommand, AuthoritativeUpdate, GameAction, GameSession, MatchAuthority,
+    AuthoritativeCommand, AuthoritativeUpdate, GameSession, MatchAuthority,
     Player, PlayerId, ReplayEnvelope, RulesProfile, REPLAY_FORMAT_VERSION,
 };
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::{PgPool, Row, types::Json};
 
@@ -30,12 +29,6 @@ pub enum RepositoryError {
     CommandRejected,
     #[error("persisted replay does not match its checkpoint")]
     CheckpointMismatch,
-}
-
-#[derive(Serialize, Deserialize)]
-struct StoredAction {
-    sequence: i64,
-    action: GameAction,
 }
 
 impl PgMatchRepository {

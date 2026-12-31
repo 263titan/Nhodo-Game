@@ -152,10 +152,16 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
       ...next,
       stage,
       phase: "AwaitingExtractionToss",
-      vana: Array.from({ length: state.startingVana }, (_, id) => ({ id, location: "Pit" as const })),
+      vana: [
+        ...vana,
+        ...Array.from({ length: state.startingVana }, (_, offset) => ({
+          id: Math.max(-1, ...vana.map((item) => item.id)) + 1 + offset,
+          location: "Pit" as const,
+        })),
+      ],
       pitCount: state.startingVana,
       heldCount: 0,
-      bankedCount: 0,
+      bankedCount,
       bankTarget: stage,
       completedStages,
     };

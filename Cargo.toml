@@ -6,7 +6,6 @@ members = ["crates/nhodo-core", "services/nhodo-match-server"]
 version = "0.1.0"
 edition = "2024"
 license = "UNLICENSED"
-repository = "https://github.com/263titan/Nhodo-Game"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

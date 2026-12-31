@@ -52,3 +52,9 @@ This coordinator is suitable as the gameplay authority behind an HTTP/WebSocket 
 ## Ground-plane geometry
 
 The renderer-independent physics layer supports configurable rectangular arena boundaries and an optional circular pit capture zone. Captured stones remain in the simulation collection with their stable IDs but stop participating in motion. The pit geometry is an engine primitive; regional play layouts and how a pit affects scoring remain properties of the selected rules profile and must be confirmed with cultural contributors.
+
+## HTTP match host
+
+An initial Axum service now lives in `services/nhodo-match-server`. It exposes match creation, authenticated sequenced action submission and replay export. It resolves the player identity from a configured bearer token and passes that identity separately to the engine's `MatchAuthority`. Match creation is admin-authenticated and requires every listed player to have a configured credential.
+
+The service deliberately remains single-process and in-memory at this stage. It is a working integration boundary for the core authority, not production-ready hosting. The service README lists the required production hardening: managed identity, TLS, persistence, rate limits, reconnect support, monitoring and horizontal coordination.

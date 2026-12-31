@@ -121,9 +121,8 @@ impl GameSession {
                     if !self.pebbles.iter().any(|p| p.id == *id && p.group == PebbleGroup::PlayArea) { return Err(GameError::PebbleNotInPlayArea); }
                 }
                 for id in pebble_ids { self.pebbles.iter_mut().find(|p| p.id == *id).expect("validated pebble").group = PebbleGroup::Swept; }
-                self.snapshot.swept_this_turn = pebble_ids.len() as u32;
-                self.snapshot.phase = TurnPhase::CatchWindow;
-                vec![GameEvent::SweepRecorded { count: pebble_ids.len() as u32 }, GameEvent::CatchWindowOpened]
+                self.snapshot.swept_this_turn = self.snapshot.swept_this_turn.saturating_add(pebble_ids.len() as u32);
+                vec![GameEvent::SweepRecorded { count: pebble_ids.len() as u32 }]
             }
             (GameAction::CatchStriker { caught, .. }, TurnPhase::CatchWindow) => self.resolve_turn(*caught),
             _ => return Err(GameError::WrongPhase),
@@ -263,6 +262,27 @@ mod tests {
         assert_eq!(game.apply_authoritative(0, 2, PlayerId(7), action.clone()), Err(GameError::StageMismatch));
         assert_eq!(game.apply_authoritative(0, 1, PlayerId(9), action.clone()), Err(GameError::ActorMismatch));
         assert!(game.apply_authoritative(0, 1, PlayerId(7), action).is_ok());
+    }
+
+    #[test]
+    fn repeated_sweeps_accumulate_until_airtime_expires() {
+        let mut profile = development_profile();
+        profile.stage_targets = vec![2];
+        let mut g = GameSession::new(profile, players()).unwrap();
+        g.apply(GameAction::TossStriker { actor: PlayerId(7), airtime_ticks: 3 }).unwrap();
+        g.apply(GameAction::BeginSweep { actor: PlayerId(7) }).unwrap();
+        g.apply(GameAction::Sweep { actor: PlayerId(7), pebble_ids: vec![0] }).unwrap();
+        assert_eq!(g.snapshot().phase, TurnPhase::Sweeping);
+        assert_eq!(g.snapshot().swept_this_turn, 1);
+        g.apply(GameAction::Sweep { actor: PlayerId(7), pebble_ids: vec![1] }).unwrap();
+        assert_eq!(g.snapshot().swept_this_turn, 2);
+        g.apply(GameAction::AdvanceAirborneTick { actor: PlayerId(7) }).unwrap();
+        g.apply(GameAction::AdvanceAirborneTick { actor: PlayerId(7) }).unwrap();
+        assert_eq!(g.snapshot().phase, TurnPhase::Sweeping);
+        g.apply(GameAction::AdvanceAirborneTick { actor: PlayerId(7) }).unwrap();
+        assert_eq!(g.snapshot().phase, TurnPhase::CatchWindow);
+        g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
+        assert_eq!(g.banked_count_for(PlayerId(7)), 2);
     }
 
     #[test] fn foul_rotates_player_and_restores_swept_pebbles() {

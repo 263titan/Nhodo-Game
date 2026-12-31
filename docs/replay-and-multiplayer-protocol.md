@@ -33,3 +33,22 @@ Breaking JavaScript-facing ABI changes require an ABI version increment. Breakin
 ## Deliberate limitations
 
 This is the first stable protocol boundary, not a complete network service. It does not yet provide cryptographic replay signatures, persistent match storage, authentication, matchmaking, anti-cheat rate limiting, or cross-version migration tooling. Those belong in the multiplayer service and release compatibility policy.
+
+## Match authority boundary
+
+The core now includes `MatchAuthority`, a transport-independent server-side coordinator. It accepts an authenticated player identity separately from the command payload, rejects actor spoofing, enforces sequence and stage expectations, and returns an authoritative update containing the accepted sequence, emitted events and new snapshot.
+
+This coordinator is suitable as the gameplay authority behind an HTTP/WebSocket service. It is not itself a network listener: production deployment still needs a transport adapter, connection authentication, match persistence, rate limits, reconnect/resume policy and operational monitoring. Never accept the `authenticated_player` argument from an untrusted request body; derive it from the server-validated session.
+
+## Replay compatibility policy
+
+- Replay format version is independent of the crate/engine version.
+- Additive, backward-compatible optional fields may be introduced with explicit serde defaults and tests.
+- Any change that alters the meaning or required shape of existing replay data must increment `REPLAY_FORMAT_VERSION`.
+- The decoder rejects unknown major format versions rather than guessing.
+- A future migration must be an explicit, tested function from a known old version to the current version. Preserve the original bytes and version metadata for audit.
+- Never rewrite historical replays silently. Keep old fixtures in the test suite and verify their reconstructed state after every engine change.
+
+## Ground-plane geometry
+
+The renderer-independent physics layer supports configurable rectangular arena boundaries and an optional circular pit capture zone. Captured stones remain in the simulation collection with their stable IDs but stop participating in motion. The pit geometry is an engine primitive; regional play layouts and how a pit affects scoring remain properties of the selected rules profile and must be confirmed with cultural contributors.

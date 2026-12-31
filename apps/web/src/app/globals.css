@@ -269,6 +269,7 @@ button:disabled {
   width: 25px;
   height: 29px;
   background: radial-gradient(ellipse at 30% 22%, #d7c6a4, #92846e 43%, #4a4034);
+
   --turn: -25deg;
 }
 
@@ -276,6 +277,7 @@ button:disabled {
   width: 31px;
   height: 23px;
   background: radial-gradient(ellipse at 30% 22%, #d9bfa0, #947b62 48%, #45382c);
+
   --turn: 42deg;
 }
 
@@ -283,6 +285,7 @@ button:disabled {
   width: 23px;
   height: 21px;
   background: radial-gradient(ellipse at 30% 22%, #e2d0b1, #a28f72 48%, #514637);
+
   --turn: -12deg;
 }
 
@@ -290,6 +293,7 @@ button:disabled {
   width: 28px;
   height: 26px;
   background: radial-gradient(ellipse at 30% 22%, #d5c6ad, #8b806d 48%, #443c33);
+
   --turn: 68deg;
 }
 
@@ -297,6 +301,7 @@ button:disabled {
   width: 26px;
   height: 22px;
   background: radial-gradient(ellipse at 30% 22%, #d7b997, #96785c 48%, #473629);
+
   --turn: -44deg;
 }
 
@@ -384,13 +389,14 @@ button.vana-stone.scoopable:hover {
 }
 
 .earth-board.is-active .hand-rest {
-  animation: handReach 3.35s ease-in-out infinite;
+  animation: hand-reach 3.35s ease-in-out infinite;
 }
 
-@keyframes handReach {
+@keyframes hand-reach {
   0%, 100% {
     transform: translate(0, 0) rotate(-17deg);
   }
+
   48% {
     transform: translate(-130px, -100px) rotate(-5deg) scale(1.05);
   }
@@ -400,6 +406,7 @@ button.vana-stone.scoopable:hover {
   0%, 100% {
     transform: translate(0, 0) scale(1);
   }
+
   50% {
     transform: translate(-16px, -145px) scale(.86);
   }
@@ -571,14 +578,14 @@ button.vana-stone.scoopable:hover {
   transition: transform .18s ease, filter .18s ease;
 }
 
-.primary-action:hover:not(:disabled) {
-  transform: translateY(-2px);
-  filter: brightness(1.08);
-}
-
 .primary-action:disabled {
   opacity: .38;
   cursor: not-allowed;
+}
+
+.primary-action:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
 }
 
 .primary-action span {
@@ -711,35 +718,42 @@ button.vana-stone.scoopable:hover {
   text-decoration: none;
 }
 
-@media (max-width: 960px) {
+@media (width <= 960px) {
   .game-shell {
     padding: 0 22px;
   }
+
   .game-layout {
     grid-template-columns: minmax(0, 1.15fr) minmax(270px, .85fr);
     gap: 22px;
   }
+
   .earth-board {
     min-height: 450px;
   }
+
   .pit-rim {
     width: min(76%, 390px);
   }
+
   .play-panel {
     padding: 20px;
   }
 }
 
-@media (max-width: 720px) {
+@media (width <= 720px) {
   .topbar {
     height: 68px;
   }
+
   .top-meta {
     gap: 10px;
   }
+
   .rules-tag {
     display: none;
   }
+
   .game-shell {
     padding: 0 15px;
   }
@@ -749,9 +763,11 @@ button.vana-stone.scoopable:hover {
     padding: 27px 0 24px;
     gap: 17px;
   }
+
   .round-heading {
     margin-bottom: 16px;
   }
+
   .round-heading h1 {
     font-size: 39px;
   }
@@ -763,35 +779,43 @@ button.vana-stone.scoopable:hover {
     top: 48%;
     padding: 13px;
   }
+
   .pit-inner {
     gap: 8px;
     padding: 26px;
   }
+
   .vana-stone {
     width: 25px;
     height: 22px;
   }
+
   .stone-1 {
     width: 22px;
     height: 25px;
   }
+
   .stone-2 {
     width: 26px;
     height: 20px;
   }
+
   .board-topline, .board-bottomline {
     left: 14px;
     right: 14px;
     font-size: 7px;
   }
+
   .hand-rest {
     right: 4%;
     bottom: 11%;
     transform: scale(.8) rotate(-17deg);
   }
+
   .stone-zones {
     gap: 8px;
   }
+
   .stone-zone {
     padding: 11px;
     min-height: 100px;
@@ -799,6 +823,7 @@ button.vana-stone.scoopable:hover {
   .play-panel {
     padding: 20px;
   }
+
   .game-footer {
     flex-direction: column;
     gap: 9px;
@@ -907,10 +932,11 @@ button.vana-stone.scoopable:hover {
   color: var(--cream);
 }
 
-@media (max-width: 720px) {
+@media (width <= 720px) {
   .scene-board, .scene-loading {
     min-height: 440px;
   }
+
   .scene-hint {
     bottom: 48px;
   }

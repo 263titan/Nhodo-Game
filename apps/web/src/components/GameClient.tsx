@@ -16,6 +16,7 @@ type WasmSnapshot = {
   pit_count: number;
   held_count: number;
   banked_count: number;
+  stage_banked_count: number;
   bank_target: number;
   ticks_until_catch: number;
   last_foul: FoulReason | null;
@@ -33,6 +34,7 @@ function readWasm(session: WasmNhodoRoundHandle, previous: RoundState): RoundSta
     pitCount: snapshot.pit_count,
     heldCount: snapshot.held_count,
     bankedCount: snapshot.banked_count,
+    stageBankedCount: snapshot.stage_banked_count,
     bankTarget: snapshot.bank_target,
     ticksUntilCatch: snapshot.ticks_until_catch,
     lastFoul: snapshot.last_foul,
@@ -241,7 +243,7 @@ export function GameClient() {
         <aside className="play-panel">
           <div className="panel-overline"><span>YOUR ROUND</span><span className="live-dot" /></div>
           <div className="score-line"><div><span className="metric-label">BANK TARGET</span><strong>{state.bankTarget}<small> stones</small></strong></div><div><span className="metric-label">PIT LEFT</span><strong>{state.pitCount}<small> stones</small></strong></div></div>
-          <div className="progress-track"><span style={{ width: `${Math.max(0, Math.min(100, (state.bankedCount / state.startingVana) * 100))}%` }} /></div>
+          <div className="progress-track"><span style={{ width: `${Math.max(0, Math.min(100, (state.stageBankedCount / Math.max(1, state.stageBankedCount + state.pitCount + state.heldCount)) * 100))}%` }} /></div>
           <p className="phase-label">{state.phase === "AwaitingSweepToss" || state.phase === "SweepAirborne" || state.phase === "SweepCatch" ? "SWEEP IN" : "SCOOP OUT"}</p>
           <h2>{state.phase === "SessionComplete" ? "Beautifully played." : state.phase === "ExtractionCatch" || state.phase === "SweepCatch" ? "Catch the amai." : state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss" ? "Ready when you are." : "Keep it moving."}</h2>
           <p className="phase-copy">{phaseCopy(state.phase)}</p>

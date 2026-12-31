@@ -18,6 +18,7 @@ pub struct AuthoritativeCommand {
     pub action: GameAction,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplayEnvelope {
     pub format_version: u32,
     pub engine_version: String,

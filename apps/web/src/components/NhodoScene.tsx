@@ -18,6 +18,7 @@ type Props = {
   onToss: (airtimeTicks: number) => void;
   onExtract: (id: number) => void;
   onSelectBank: (id: number) => void;
+  tutorialMode?: boolean;
 };
 
 const stonePalette = ["#c5ad87", "#9d8b70", "#d0b38b", "#887a65", "#b69b76", "#a58b6a"];
@@ -96,15 +97,23 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
   );
 }
 
-function MovingHand({ target }: { target: MutableRefObject<THREE.Vector3> }) {
+function MovingHand({ target, phase, tutorialMode }: { target: MutableRefObject<THREE.Vector3>; phase: RoundPhase; tutorialMode: boolean }) {
   const hand = useRef<THREE.Group>(null);
   const previous = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     if (!hand.current) return;
     const position = hand.current.position;
-    const velocityX = target.current.x - previous.current.x;
-    const velocityZ = target.current.z - previous.current.z;
-    position.lerp(target.current, 1 - Math.exp(-delta * 15));
+    const catchPhase = phase === "ExtractionCatch" || phase === "SweepCatch";
+    const airbornePhase = phase === "ExtractionAirborne" || phase === "SweepAirborne";
+    const demoTarget = new THREE.Vector3(
+      catchPhase ? 0.86 : tutorialMode && airbornePhase ? -0.7 + Math.sin(clock.elapsedTime * 1.7) * 0.85 : target.current.x,
+      0.55,
+      catchPhase ? 0.4 : tutorialMode && airbornePhase ? 0.45 + Math.cos(clock.elapsedTime * 1.7) * 0.65 : target.current.z,
+    );
+    const desired = tutorialMode || catchPhase ? demoTarget : target.current;
+    const velocityX = desired.x - previous.current.x;
+    const velocityZ = desired.z - previous.current.z;
+    position.lerp(desired, 1 - Math.exp(-delta * 15));
     hand.current.rotation.z = THREE.MathUtils.clamp(-0.22 - velocityX * 0.16, -0.48, 0.12);
     hand.current.rotation.x = THREE.MathUtils.clamp(velocityZ * 0.12, -0.18, 0.18);
     previous.current.copy(target.current);
@@ -158,7 +167,7 @@ function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: num
   );
 }
 
-function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, onExtract, onSelectBank }: Props) {
+function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, onExtract, onSelectBank, tutorialMode = false }: Props) {
   const gestureStart = useRef<number | null>(null);
   const handTarget = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
   const airborne = phase === "ExtractionAirborne" || phase === "SweepAirborne";
@@ -224,7 +233,7 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
           return <Pebble key={item.id} item={item} index={index} held={isHeld} selected={selectedBankIds.includes(item.id)} interactive={isHeld ? canBank : canExtract} onSelect={() => isHeld ? onSelectBank(item.id) : onExtract(item.id)} onHandMove={moveHand} />;
         })}
         <Amai airborne={airborne} airtimeTicks={airtimeTicks} />
-        <MovingHand target={handTarget} />
+        <MovingHand target={handTarget} phase={phase} tutorialMode={tutorialMode} />
       </group>
       <ContactShadows position={[0, -0.16, 0]} opacity={0.42} scale={7} blur={2.5} far={3} />
     </>

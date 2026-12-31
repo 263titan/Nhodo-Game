@@ -15,20 +15,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format:
+    name: Apply canonical formatting
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      formatted_sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          components: rustfmt
+      - name: Format Rust, Markdown, HTML, YAML and JSON
+        run: |
+          cargo fmt --all
+          npx --yes prettier@3 --write "**/*.md" "**/*.html" "**/*.yml" "**/*.yaml" "**/*.json" "**/*.jsonc"
+      - name: Commit formatting corrections
+        id: commit
+        shell: bash
+        run: |
+          if git diff --quiet; then
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "style: apply repository formatters"
+          git push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   native:
     name: Native checks (${{ matrix.os }})
+    needs: format
+    if: always() && (needs.format.result == 'success' || needs.format.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
-      - name: Install latest stable Rust
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.format.outputs.formatted_sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Resolve workspace dependencies
         run: cargo generate-lockfile
       - name: Check Rust formatting
@@ -46,14 +83,18 @@ jobs:
 
   wasm:
     name: WebAssembly compile check
+    needs: format
+    if: always() && (needs.format.result == 'success' || needs.format.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.format.outputs.formatted_sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Resolve workspace dependencies
         run: cargo generate-lockfile
       - name: Compile engine for WebAssembly
-        run: cargo build --locked --release --target wasm32-unknown-unknown -p nhodo-core
+        run: cargo build --release --target wasm32-unknown-unknown -p nhodo-core

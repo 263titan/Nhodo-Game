@@ -1,37 +1,40 @@
 import { expect, test } from "@playwright/test";
 
-test("home page loads and plays a successful turn", async ({ page }) => {
+test("mobile player can complete the two-toss Nhodo loop", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/Nhodo-Game/");
-  await expect(page.getByRole("heading", { name: "Play Nhodo" })).toBeVisible();
-  await expect(page.getByLabel("Nhodo arena")).toBeVisible();
 
-  await page.getByRole("button", { name: "Toss striker" }).click();
-  await page.getByRole("button", { name: "Begin sweep" }).click();
-  await page.getByRole("button", { name: "Sweep pebble" }).click();
-  await page.getByRole("button", { name: "Advance tick" }).click();
-  await page.getByRole("button", { name: "Advance tick" }).click();
-  await expect(
-    page.getByRole("button", { name: "Catch", exact: true }),
-  ).toBeEnabled();
-  await page.getByRole("button", { name: "Catch", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Find your rhythm/i })).toBeVisible();
+  await expect(page.getByTestId("nhodo-scene")).toBeVisible();
+  await expect(page.locator(".nhodo-scene canvas")).toBeVisible();
 
-  await expect(page.locator(".status")).toContainText(
-    "Success! Pebbles banked and stage advanced.",
-  );
-  await expect(page.getByText("Active: Player 2")).toBeVisible();
-  await expect(page.getByText("1 banked")).toBeVisible();
+  await page.getByText("Learn the two-toss rhythm").click();
+  await expect(page.getByText(/Scoop out:/)).toBeVisible();
+
+  await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
+  await page.getByRole("button", { name: "Scoop vana 1" }).click();
+  await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
+
+  await expect(page.getByRole("heading", { name: "Ready when you are." })).toBeVisible();
+  await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
+  await page.getByRole("button", { name: "Select vana 1 to bank" }).click();
+  await page.getByRole("button", { name: /RETURN THE REST · BANK 1/ }).click();
+  await page.getByRole("button", { name: "CATCH THE AMAI" }).click();
+
+  await expect(page.locator(".bank-zone .zone-heading strong")).toHaveText("1");
+  await expect(page.locator(".held-zone .zone-heading strong")).toHaveText("0");
+  await expect(page.getByText("Catch complete.")).toBeVisible();
 });
 
-test("insufficient sweep is a foul and passes the turn", async ({ page }) => {
+test("a missed amai returns temporary vana without losing banked stones", async ({ page }) => {
   await page.goto("/Nhodo-Game/");
-  await page.getByRole("button", { name: "Toss striker" }).click();
-  await page.getByRole("button", { name: "Begin sweep" }).click();
-  await page.getByRole("button", { name: "Advance tick" }).click();
-  await page.getByRole("button", { name: "Advance tick" }).click();
-  await page.getByRole("button", { name: "Catch", exact: true }).click();
+  await page.getByRole("button", { name: "↑ TOSS THE AMAI" }).click();
+  await page.getByRole("button", { name: "Scoop vana 1" }).click();
 
-  await expect(page.locator(".status")).toContainText(
-    "Foul: insufficient sweep",
-  );
-  await expect(page.getByText("Active: Player 2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "CATCH THE AMAI" })).toBeVisible();
+  await page.waitForTimeout(1250);
+
+  await expect(page.getByText(/The amai slipped/)).toBeVisible();
+  await expect(page.locator(".held-zone .zone-heading strong")).toHaveText("0");
+  await expect(page.locator(".bank-zone .zone-heading strong")).toHaveText("0");
 });

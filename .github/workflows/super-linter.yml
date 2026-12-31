@@ -43,7 +43,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEFAULT_BRANCH: main
           VALIDATE_ALL_CODEBASE: true
-          FILTER_REGEX_EXCLUDE: (^|/)apps/web/next-env\\.d\\.ts$
+          FILTER_REGEX_EXCLUDE: next-env
 
           # JavaScript / TypeScript.
           VALIDATE_JAVASCRIPT_ES: true

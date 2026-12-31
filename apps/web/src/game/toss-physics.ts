@@ -17,3 +17,36 @@ export function sampleAmaiTrajectory(airtimeTicks: number, samples = 17): Array<
     return { t, x: 0.18 * Math.sin(Math.PI * t), y: 4 * (t * (1 - t)) * (ticks / MAX_AIRTIME_TICKS) };
   });
 }
+
+
+/** Shared clock for the scene arc and the round engine's 420ms tick. */
+export function amaiFlightDurationSeconds(airtimeTicks: number): number {
+  const ticks = Number.isFinite(airtimeTicks)
+    ? Math.max(MIN_AIRTIME_TICKS, Math.min(MAX_AIRTIME_TICKS, Math.round(airtimeTicks)))
+    : MIN_AIRTIME_TICKS;
+  return ticks * 0.42;
+}
+
+export type AmaiFlightSample = {
+  x: number;
+  y: number;
+  progress: number;
+  landingWeight: number;
+};
+
+/** Ballistic arc with a small, visible deceleration cue as the catch approaches. */
+export function sampleAmaiFlight(airtimeTicks: number, elapsedSeconds: number): AmaiFlightSample {
+  const duration = amaiFlightDurationSeconds(airtimeTicks);
+  const progress = Number.isFinite(elapsedSeconds)
+    ? Math.max(0, Math.min(1, elapsedSeconds / duration))
+    : 0;
+  const peakHeight = 0.95 + Math.max(MIN_AIRTIME_TICKS, Math.min(MAX_AIRTIME_TICKS, airtimeTicks)) * 0.12;
+  const landingProgress = Math.max(0, Math.min(1, (progress - 0.78) / 0.22));
+  const landingWeight = landingProgress * landingProgress * (3 - 2 * landingProgress);
+  return {
+    x: 0.24 * Math.sin(Math.PI * progress),
+    y: peakHeight * 4 * progress * (1 - progress),
+    progress,
+    landingWeight,
+  };
+}

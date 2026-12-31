@@ -17,9 +17,10 @@ A modern digital interpretation of the traditional Southern African pebble game.
 
 ```text
 .
-├── crates/nhodo-core/   # Rust domain and simulation core
-├── docs/                # Architecture decisions
-└── apps/                # Future web and mobile clients
+├── crates/nhodo-core/           # Rust domain and simulation core
+├── services/nhodo-match-server/ # Authenticated HTTP match host
+├── docs/                       # Architecture and protocol decisions
+└── apps/                       # Future web and mobile clients
 ```
 
 ## Development
@@ -36,9 +37,9 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 1. Core mathematics and simulation tests.
 2. Complete turn state machine and configurable rule profiles.
-3. Versioned WebAssembly interface and TypeScript adapter.
-4. 3D client, input handling, audio and haptics.
-5. Accounts, leaderboards and authoritative multiplayer validation.
+3. Expand the WebAssembly bridge and TypeScript client adapter.
+4. Persist and harden the authoritative multiplayer service.
+5. Build the 3D client, input handling, audio and haptics.
 
 ## Cultural note
 

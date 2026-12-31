@@ -1,0 +1,167 @@
+"use client";
+
+import { useMemo, useRef } from "react";
+import { Canvas, ThreeEvent, useFrame } from "@react-three/fiber";
+import { ContactShadows, RoundedBox } from "@react-three/drei";
+import * as THREE from "three";
+import type { RoundPhase, Vana } from "@/game/round-engine";
+import { airtimeTicksFromDrag } from "@/game/toss-physics";
+
+type Props = {
+  phase: RoundPhase;
+  vana: Vana[];
+  selectedBankIds: number[];
+  onToss: (airtimeTicks: number) => void;
+  onExtract: (id: number) => void;
+  onSelectBank: (id: number) => void;
+};
+
+const stonePalette = ["#c5ad87", "#9d8b70", "#d0b38b", "#887a65", "#b69b76", "#a58b6a"];
+
+function Pebble({ item, index, held, selected, interactive, onSelect }: {
+  item: Vana; index: number; held: boolean; selected: boolean;
+  interactive: boolean; onSelect: () => void;
+}) {
+  const position = useMemo<[number, number, number]>(() => {
+    if (held) return [((index % 5) - 2) * 0.24, 0.17 + Math.floor(index / 5) * 0.08, 1.05];
+    const angle = index * 2.39996;
+    const radius = 0.28 + (index % 4) * 0.19;
+    return [Math.cos(angle) * radius, 0.15 + (index % 3) * 0.035, Math.sin(angle) * radius];
+  }, [held, index]);
+  const scale = 0.78 + (index % 4) * 0.09;
+  return (
+    <mesh
+      position={position}
+      scale={[scale * 0.31, scale * 0.22, scale * 0.27]}
+      rotation={[0.2 + index * 0.11, index * 0.7, index * 0.31]}
+      castShadow
+      receiveShadow
+      onPointerDown={(event) => {
+        if (!interactive) return;
+        event.stopPropagation();
+        onSelect();
+      }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <dodecahedronGeometry args={[1, 1]} />
+      <meshStandardMaterial color={stonePalette[index % stonePalette.length]} roughness={0.88} />
+      {selected && <mesh scale={1.18}><icosahedronGeometry args={[1, 1]} /><meshBasicMaterial color="#e7bd7d" wireframe /></mesh>}
+    </mesh>
+  );
+}
+
+function MovingHand({ phase }: { phase: RoundPhase }) {
+  const hand = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (!hand.current) return;
+    const active = phase === "ExtractionAirborne" || phase === "SweepAirborne";
+    const progress = active ? (Math.sin(clock.elapsedTime * 2.1) + 1) / 2 : 0;
+    hand.current.position.set(1.05 - progress * 0.92, -0.02 + progress * 0.04, 1.48 - progress * 0.78);
+    hand.current.rotation.z = -0.22 + progress * 0.18;
+  });
+  return (
+    <group ref={hand} position={[1.05, -0.02, 1.48]} rotation={[0, 0, -0.22]}>
+      <mesh castShadow scale={[0.34, 0.12, 0.23]}>
+        <capsuleGeometry args={[0.16, 0.38, 5, 10]} />
+        <meshStandardMaterial color="#9b6549" roughness={0.78} />
+      </mesh>
+      {[-0.18, -0.06, 0.06, 0.18].map((x, i) => (
+        <mesh key={i} position={[x, 0.025, -0.19]} rotation={[0.32, 0, x * 0.4]} castShadow>
+          <capsuleGeometry args={[0.045, 0.2, 4, 8]} />
+          <meshStandardMaterial color="#c18a68" roughness={0.76} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Amai({ airborne }: { airborne: boolean }) {
+  const stone = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (!stone.current) return;
+    const t = clock.elapsedTime;
+    stone.current.position.y = airborne ? 0.45 + Math.abs(Math.sin(t * 2.5)) * 1.7 : 0.29;
+    stone.current.position.x = airborne ? Math.sin(t * 1.25) * 0.18 : 0.86;
+    stone.current.rotation.set(t * 0.55, t * 0.8, t * 0.38);
+  });
+  return (
+    <mesh ref={stone} position={[0.86, 0.29, 0.4]} castShadow>
+      <dodecahedronGeometry args={[0.3, 2]} />
+      <meshStandardMaterial color="#d5ae72" roughness={0.68} metalness={0.04} />
+    </mesh>
+  );
+}
+
+function PlayingSurface({ phase, vana, selectedBankIds, onToss, onExtract, onSelectBank }: Props) {
+  const gestureStart = useRef<number | null>(null);
+  const airborne = phase === "ExtractionAirborne" || phase === "SweepAirborne";
+  const canExtract = phase === "ExtractionAirborne";
+  const canBank = phase === "SweepAirborne";
+  const pit = vana.filter((item) => item.location === "Pit");
+  const held = vana.filter((item) => item.location === "Held");
+  const tossPhase = phase === "AwaitingExtractionToss" || phase === "AwaitingSweepToss";
+  const begin = (event: ThreeEvent<PointerEvent>) => {
+    if (!tossPhase) return;
+    event.stopPropagation();
+    gestureStart.current = event.nativeEvent.clientY;
+  };
+  const release = (event: ThreeEvent<PointerEvent>) => {
+    if (gestureStart.current === null || !tossPhase) return;
+    event.stopPropagation();
+    const distance = gestureStart.current - event.nativeEvent.clientY;
+    gestureStart.current = null;
+    onToss(airtimeTicksFromDrag(distance));
+  };
+  return (
+    <>
+      <color attach="background" args={["#211b14"]} />
+      <fog attach="fog" args={["#211b14", 7, 13]} />
+      <ambientLight intensity={1.25} />
+      <directionalLight position={[-3, 6, 4]} intensity={3.1} castShadow shadow-mapSize={[1024, 1024]} />
+      <pointLight position={[3, 2, -2]} intensity={1.4} color="#d8a66d" />
+      <group position={[0, -0.38, 0]}>
+        <RoundedBox args={[5.8, 0.42, 4.8]} radius={0.24} smoothness={5} receiveShadow castShadow>
+          <meshStandardMaterial color="#6b4c32" roughness={0.98} />
+        </RoundedBox>
+        <mesh position={[0, 0.23, 0]} receiveShadow>
+          <boxGeometry args={[5.56, 0.08, 4.56]} />
+          <meshStandardMaterial color="#98734c" roughness={1} />
+        </mesh>
+        <mesh position={[0, 0.3, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[5.5, 4.5]} />
+          <meshStandardMaterial color="#806044" roughness={1} />
+        </mesh>
+        <mesh position={[-0.12, 0.34, -0.04]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <circleGeometry args={[1.42, 64]} />
+          <meshStandardMaterial color="#35291f" roughness={1} />
+        </mesh>
+        <mesh position={[-0.12, 0.38, -0.04]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[1.44, 0.14, 16, 80]} />
+          <meshStandardMaterial color="#b18b5f" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.43, 0]} rotation={[-Math.PI / 2, 0, 0]} onPointerDown={begin} onPointerUp={release}>
+          <planeGeometry args={[5.45, 4.45]} />
+          <meshBasicMaterial transparent opacity={0} />
+        </mesh>
+        {pit.map((item, index) => <Pebble key={item.id} item={item} index={index} held={false} selected={false} interactive={canExtract} onSelect={() => onExtract(item.id)} />)}
+        {held.map((item, index) => <Pebble key={item.id} item={item} index={index} held selected={selectedBankIds.includes(item.id)} interactive={canBank} onSelect={() => onSelectBank(item.id)} />)}
+        <Amai airborne={airborne} />
+        <MovingHand phase={phase} />
+      </group>
+      <ContactShadows position={[0, -0.16, 0]} opacity={0.42} scale={7} blur={2.5} far={3} />
+    </>
+  );
+}
+
+export function NhodoScene(props: Props) {
+  return (
+    <div className="nhodo-scene" data-testid="nhodo-scene" aria-label="Interactive three-dimensional Nhodo playing surface">
+      <Canvas camera={{ position: [0, 5.2, 6.4], fov: 42 }} dpr={[1, 1.7]} shadows>
+        <PlayingSurface {...props} />
+      </Canvas>
+      <div className="scene-hint" aria-hidden="true">
+        {props.phase.startsWith("Awaiting") ? "PRESS & LIFT TO TOSS" : props.phase.endsWith("Airborne") ? "MOVE · SCOOP · CATCH" : "KEEP YOUR EYE ON AMAI"}
+      </div>
+    </div>
+  );
+}

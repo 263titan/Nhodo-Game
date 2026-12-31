@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
-const NhodoScene = dynamic(() => import("@/components/NhodoScene").then((module) => module.NhodoScene), { ssr: false, loading: () => <div className="scene-loading">Preparing the playing ground…</div> });
+const NhodoScene = dynamic(
+  () => import("@/components/NhodoScene").then((module) => module.NhodoScene),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="scene-loading">Preparing the playing ground…</div>
+    ),
+  },
+);
 import {
   applyRoundAction,
   createRound,
@@ -249,8 +257,25 @@ export function GameClient() {
               onSelectBank={tutorialOpen ? () => undefined : toggleBank}
               tutorialMode={tutorialOpen}
             />
-            <div className="board-topline"><span>VANA · THE SMALL STONES</span><span>{tutorialOpen ? demoVana.filter((item) => item.location === "Pit").length : pitVana.length} IN THE PIT</span></div>
-            <div className="board-bottomline"><span>AMAI · THE TOSSING STONE</span><span>{tutorialOpen ? "DEMONSTRATION · LIVE ROUND PAUSED" : airborne ? `CATCH IN ${state.ticksUntilCatch}` : "ONE HAND · TWO TOSSES"}</span></div>
+            <div className="board-topline">
+              <span>VANA · THE SMALL STONES</span>
+              <span>
+                {tutorialOpen
+                  ? demoVana.filter((item) => item.location === "Pit").length
+                  : pitVana.length}{" "}
+                IN THE PIT
+              </span>
+            </div>
+            <div className="board-bottomline">
+              <span>AMAI · THE TOSSING STONE</span>
+              <span>
+                {tutorialOpen
+                  ? "DEMONSTRATION · LIVE ROUND PAUSED"
+                  : airborne
+                    ? `CATCH IN ${state.ticksUntilCatch}`
+                    : "ONE HAND · TWO TOSSES"}
+              </span>
+            </div>
           </section>
           <section className="tutorial-card" aria-label="Animated Nhodo demonstrations">
             {!tutorialOpen ? (
@@ -322,10 +347,57 @@ export function GameClient() {
 
         <aside className="play-panel">
           <div className="panel-overline"><span>YOUR ROUND</span><span className="live-dot" /></div>
-          <div className="score-line"><div><span className="metric-label">BANK TARGET</span><strong>{state.bankTarget}<small> stones</small></strong></div><div><span className="metric-label">PIT LEFT</span><strong>{state.pitCount}<small> stones</small></strong></div></div>
-          <div className="progress-track"><span style={{ width: `${Math.max(0, Math.min(100, (state.stageBankedCount / Math.max(1, state.stageBankedCount + state.pitCount + state.heldCount)) * 100))}%` }} /></div>
-          <p className="phase-label">{state.phase === "AwaitingSweepToss" || state.phase === "SweepAirborne" || state.phase === "SweepCatch" ? "SWEEP IN" : "SCOOP OUT"}</p>
-          <h2>{state.phase === "SessionComplete" ? "Beautifully played." : state.phase === "ExtractionCatch" || state.phase === "SweepCatch" ? "Catch the amai." : state.phase === "AwaitingExtractionToss" || state.phase === "AwaitingSweepToss" ? "Ready when you are." : "Keep it moving."}</h2>
+          <div className="score-line">
+            <div>
+              <span className="metric-label">BANK TARGET</span>
+              <strong>
+                {state.bankTarget}
+                <small> stones</small>
+              </strong>
+            </div>
+            <div>
+              <span className="metric-label">PIT LEFT</span>
+              <strong>
+                {state.pitCount}
+                <small> stones</small>
+              </strong>
+            </div>
+          </div>
+          <div className="progress-track">
+            <span
+              style={{
+                width: `${Math.max(
+                  0,
+                  Math.min(
+                    100,
+                    (state.stageBankedCount /
+                      Math.max(
+                        1,
+                        state.stageBankedCount + state.pitCount + state.heldCount,
+                      )) *
+                      100,
+                  ),
+                )}%`,
+              }}
+            />
+          </div>
+          <p className="phase-label">
+            {state.phase === "AwaitingSweepToss" ||
+            state.phase === "SweepAirborne" ||
+            state.phase === "SweepCatch"
+              ? "SWEEP IN"
+              : "SCOOP OUT"}
+          </p>
+          <h2>
+            {state.phase === "SessionComplete"
+              ? "Beautifully played."
+              : state.phase === "ExtractionCatch" || state.phase === "SweepCatch"
+                ? "Catch the amai."
+                : state.phase === "AwaitingExtractionToss" ||
+                    state.phase === "AwaitingSweepToss"
+                  ? "Ready when you are."
+                  : "Keep it moving."}
+          </h2>
           <p className="phase-copy">{phaseCopy(state.phase)}</p>
 
           <div className="action-area">
@@ -338,7 +410,15 @@ export function GameClient() {
             {canChooseBank && (
               <>
                 <div className="selection-count"><strong>{selectedBankIds.length} / {state.bankTarget}</strong><span>selected to bank</span></div>
-                <button className="primary-action" type="button" disabled={!exactBankSelection} onClick={() => { dispatch({ ReturnAndBank: { banked_ids: selectedBankIds } }); setSelectedBankIds([]); }}>
+                <button
+                  className="primary-action"
+                  type="button"
+                  disabled={!exactBankSelection}
+                  onClick={() => {
+                    dispatch({ ReturnAndBank: { banked_ids: selectedBankIds } });
+                    setSelectedBankIds([]);
+                  }}
+                >
                   RETURN THE REST · BANK {state.bankTarget}
                 </button>
                 <p className="microcopy">Choose exactly {state.bankTarget}. Every other held stone goes back into the pit.</p>

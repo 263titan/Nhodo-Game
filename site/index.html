@@ -1,26 +1,139 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Nhodo Game engineering documentation: a dedicated digital platform for the traditional Southern African pebble game.">
-<title>Nhodo Game · Engineering</title>
-<style>
-:root{color-scheme:dark;--bg:#101512;--panel:#1a241e;--ink:#f2f3ec;--muted:#aeb9ae;--accent:#d5a45a}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#26392b 0,transparent 45%),var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif}
-main{max-width:900px;margin:auto;padding:72px 24px}h1{font-size:clamp(2.8rem,8vw,5.5rem);line-height:1.02;letter-spacing:-.06em;margin:.2em 0}h2{margin-top:2.5rem}p{color:var(--muted)}.eyebrow{color:var(--accent);text-transform:uppercase;letter-spacing:.18em;font-weight:700}.panel{background:var(--panel);border:1px solid #344338;border-radius:18px;padding:24px;margin:28px 0}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}a{color:var(--accent)}.links a{display:block;background:var(--panel);padding:18px;border-radius:12px;text-decoration:none;border:1px solid #344338}.links a:hover{border-color:var(--accent)}small{color:var(--muted)}
-</style></head>
-<body><main>
-<div class="eyebrow">A dedicated digital Nhodo platform</div>
-<h1>Built from the rules up.</h1>
-<p>Our own deterministic game engine, configurable cultural rules and a presentation experience worthy of the original game.</p>
-<div class="panel"><strong>Engineering principle</strong><p>We are not making a generic pebble game with a Nhodo skin. Rust owns the authoritative gameplay domain and simulation. Rendering and application layers are adapters.</p></div>
-<h2>Project documentation</h2>
-<div class="links">
-<a href="./README.md"><strong>Project overview →</strong><br><small>Vision, workspace and development</small></a>
-<a href="./docs/architecture.md"><strong>Architecture →</strong><br><small>Engine boundaries and simulation contract</small></a>
-<a href="./docs/rules-and-state-machine.md"><strong>Rules & gameplay →</strong><br><small>Profiles, turn lifecycle and cultural review</small></a>
-<a href="https://github.com/263titan/Nhodo-Game"><strong>GitHub repository →</strong><br><small>Source code, issues and releases</small></a>
-<a href="https://github.com/263titan/Nhodo-Game/actions"><strong>Build & security →</strong><br><small>Continuous integration and workflow status</small></a>
-</div>
-<h2>Respect the living game</h2><p>Nhodo has regional and household variations. The platform is designed to preserve those differences through explicit, reviewable rules profiles—not to declare one version universal.</p>
-</main></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Nhodo Game engineering documentation: a dedicated digital platform for the traditional Southern African pebble game."
+    />
+    <title>Nhodo Game · Engineering</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101512;
+        --panel: #1a241e;
+        --ink: #f2f3ec;
+        --muted: #aeb9ae;
+        --accent: #d5a45a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 80% 0, #26392b 0, transparent 45%),
+          var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.65 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 900px;
+        margin: auto;
+        padding: 72px 24px;
+      }
+      h1 {
+        font-size: clamp(2.8rem, 8vw, 5.5rem);
+        line-height: 1.02;
+        letter-spacing: -0.06em;
+        margin: 0.2em 0;
+      }
+      h2 {
+        margin-top: 2.5rem;
+      }
+      p {
+        color: var(--muted);
+      }
+      .eyebrow {
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.18em;
+        font-weight: 700;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid #344338;
+        border-radius: 18px;
+        padding: 24px;
+        margin: 28px 0;
+      }
+      .links {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 12px;
+      }
+      a {
+        color: var(--accent);
+      }
+      .links a {
+        display: block;
+        background: var(--panel);
+        padding: 18px;
+        border-radius: 12px;
+        text-decoration: none;
+        border: 1px solid #344338;
+      }
+      .links a:hover {
+        border-color: var(--accent);
+      }
+      small {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">A dedicated digital Nhodo platform</div>
+      <h1>Built from the rules up.</h1>
+      <p>
+        Our own deterministic game engine, configurable cultural rules and a
+        presentation experience worthy of the original game.
+      </p>
+      <div class="panel">
+        <strong>Engineering principle</strong>
+        <p>
+          We are not making a generic pebble game with a Nhodo skin. Rust owns
+          the authoritative gameplay domain and simulation. Rendering and
+          application layers are adapters.
+        </p>
+      </div>
+      <h2>Project documentation</h2>
+      <div class="links">
+        <a href="./README.md"
+          ><strong>Project overview →</strong><br /><small
+            >Vision, workspace and development</small
+          ></a
+        >
+        <a href="./docs/architecture.md"
+          ><strong>Architecture →</strong><br /><small
+            >Engine boundaries and simulation contract</small
+          ></a
+        >
+        <a href="./docs/rules-and-state-machine.md"
+          ><strong>Rules & gameplay →</strong><br /><small
+            >Profiles, turn lifecycle and cultural review</small
+          ></a
+        >
+        <a href="https://github.com/263titan/Nhodo-Game"
+          ><strong>GitHub repository →</strong><br /><small
+            >Source code, issues and releases</small
+          ></a
+        >
+        <a href="https://github.com/263titan/Nhodo-Game/actions"
+          ><strong>Build & security →</strong><br /><small
+            >Continuous integration and workflow status</small
+          ></a
+        >
+      </div>
+      <h2>Respect the living game</h2>
+      <p>
+        Nhodo has regional and household variations. The platform is designed to
+        preserve those differences through explicit, reviewable rules
+        profiles—not to declare one version universal.
+      </p>
+    </main>
+  </body>
+</html>

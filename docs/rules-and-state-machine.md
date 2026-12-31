@@ -5,6 +5,7 @@
 The rules profile is the explicit, versionable description of a way to play. It is not a claim that one ruleset is universal. Regional and household variations should be captured as separately named profiles, reviewed with knowledgeable cultural contributors, and accompanied by provenance and attribution before publication.
 
 The Rust domain layer owns:
+
 - legal phase transitions;
 - the turn ledger (stones remaining and stones swept);
 - rule-profile validation and adjudication;
@@ -37,6 +38,7 @@ A foul leaves the session in `Resolved`; the host must explicitly call `reset_fo
 ## Rules profile
 
 A profile currently declares:
+
 - stable `id`, display name and description;
 - starting stone count;
 - minimum sweep count;
@@ -55,6 +57,7 @@ The state machine emits small typed events such as `StrikerTossed`, `SweepRecord
 ## Current limitations / next engineering steps
 
 This is the first executable domain slice, not the final full game specification. Before production:
+
 1. Confirm the canonical turn sequence and foul semantics with cultural reviewers and representative players.
 2. Decide whether stones are removed, moved into a scored group, or otherwise tracked by each profile; extend the ledger to model those distinctions.
 3. Add explicit stage completion, session completion, player/turn ownership and multi-player rules.

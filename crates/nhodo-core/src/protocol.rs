@@ -271,9 +271,7 @@ mod tests {
                     actor: PlayerId(1),
                     airtime_ticks: 2,
                 },
-                GameAction::BeginSweep {
-                    actor: PlayerId(1),
-                },
+                GameAction::BeginSweep { actor: PlayerId(1) },
                 GameAction::Sweep {
                     actor: PlayerId(1),
                     pebble_ids: vec![0],
@@ -317,16 +315,9 @@ mod tests {
             Err(ReplayError::UnsupportedFormat(_))
         ));
         replay.format_version = REPLAY_FORMAT_VERSION;
-        replay.actions = vec![
-            GameAction::BeginSweep {
-                actor: PlayerId(1),
-            };
-            MAX_REPLAY_ACTIONS + 1
-        ];
-        assert_eq!(
-            replay.encode_json(),
-            Err(ReplayError::TooManyActions)
-        );
+        replay.actions =
+            vec![GameAction::BeginSweep { actor: PlayerId(1) }; MAX_REPLAY_ACTIONS + 1];
+        assert_eq!(replay.encode_json(), Err(ReplayError::TooManyActions));
     }
 
     #[test]
@@ -347,9 +338,7 @@ mod tests {
                 actor: PlayerId(1),
                 airtime_ticks: 1,
             },
-            GameAction::BeginSweep {
-                actor: PlayerId(1),
-            },
+            GameAction::BeginSweep { actor: PlayerId(1) },
             GameAction::Sweep {
                 actor: PlayerId(1),
                 pebble_ids: vec![0],

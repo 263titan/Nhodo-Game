@@ -34,6 +34,7 @@ Workflows should start with read-only repository permissions and grant write per
 ## Release readiness
 
 Do not create a public stable release until:
+
 - all required checks are green;
 - the crate license is selected and reviewed (the crate currently declares `UNLICENSED`);
 - the public API and replay/profile compatibility policy are documented;

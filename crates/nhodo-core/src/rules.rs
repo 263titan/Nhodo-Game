@@ -30,22 +30,41 @@ pub struct RulesProfile {
 
 impl RulesProfile {
     pub fn validate(&self) -> Result<(), ProfileError> {
-        if self.id.trim().is_empty() { return Err(ProfileError::EmptyId); }
-        if self.display_name.trim().is_empty() { return Err(ProfileError::EmptyName); }
-        if self.starting_stones == 0 { return Err(ProfileError::ZeroStartingStones); }
-        if self.stage_targets.is_empty() { return Err(ProfileError::MissingStageTargets); }
-        if self.stage_targets.iter().any(|target| *target == 0 || *target > self.starting_stones) {
+        if self.id.trim().is_empty() {
+            return Err(ProfileError::EmptyId);
+        }
+        if self.display_name.trim().is_empty() {
+            return Err(ProfileError::EmptyName);
+        }
+        if self.starting_stones == 0 {
+            return Err(ProfileError::ZeroStartingStones);
+        }
+        if self.stage_targets.is_empty() {
+            return Err(ProfileError::MissingStageTargets);
+        }
+        if self
+            .stage_targets
+            .iter()
+            .any(|target| *target == 0 || *target > self.starting_stones)
+        {
             return Err(ProfileError::InvalidStageTarget);
         }
-        if self.minimum_sweep > self.starting_stones { return Err(ProfileError::InvalidMinimumSweep); }
-        if self.max_stages == Some(0) { return Err(ProfileError::InvalidStageLimit); }
+        if self.minimum_sweep > self.starting_stones {
+            return Err(ProfileError::InvalidMinimumSweep);
+        }
+        if self.max_stages == Some(0) {
+            return Err(ProfileError::InvalidStageLimit);
+        }
         Ok(())
     }
 
     pub fn target_for_stage(&self, stage: u32) -> u32 {
         let index = stage.saturating_sub(1) as usize;
-        self.stage_targets.get(index).copied()
-            .or_else(|| self.stage_targets.last().copied()).unwrap_or(self.minimum_sweep)
+        self.stage_targets
+            .get(index)
+            .copied()
+            .or_else(|| self.stage_targets.last().copied())
+            .unwrap_or(self.minimum_sweep)
     }
 }
 

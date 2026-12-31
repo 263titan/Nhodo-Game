@@ -1,9 +1,9 @@
 use axum::{
+    Json, Router,
     extract::{DefaultBodyLimit, Path, State},
-    http::{header, HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json, Router,
 };
 use nhodo_core::{
     AuthoritativeCommand, GameAction, GameSession, MatchAuthority, Player, PlayerId,
@@ -55,20 +55,30 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
 }
 
 fn require_admin(headers: &HeaderMap, state: &AppState) -> Result<(), ApiError> {
-    let supplied = bearer(headers).ok_or(ApiError(StatusCode::UNAUTHORIZED, "missing bearer token"))?;
+    let supplied =
+        bearer(headers).ok_or(ApiError(StatusCode::UNAUTHORIZED, "missing bearer token"))?;
     if supplied != state.admin_token.as_str() {
-        return Err(ApiError(StatusCode::FORBIDDEN, "admin authentication failed"));
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "admin authentication failed",
+        ));
     }
     Ok(())
 }
 
 fn authenticated_player(headers: &HeaderMap, state: &AppState) -> Result<PlayerId, ApiError> {
-    let supplied = bearer(headers).ok_or(ApiError(StatusCode::UNAUTHORIZED, "missing bearer token"))?;
-    state.player_tokens.get(supplied).copied()
+    let supplied =
+        bearer(headers).ok_or(ApiError(StatusCode::UNAUTHORIZED, "missing bearer token"))?;
+    state
+        .player_tokens
+        .get(supplied)
+        .copied()
         .ok_or(ApiError(StatusCode::UNAUTHORIZED, "unknown player token"))
 }
 
-async fn health() -> &'static str { "nhodo-match-server:ok" }
+async fn health() -> &'static str {
+    "nhodo-match-server:ok"
+}
 
 async fn create_match(
     State(state): State<AppState>,
@@ -79,8 +89,15 @@ async fn create_match(
     if request.match_id.trim().is_empty() || request.match_id.len() > 80 {
         return Err(ApiError(StatusCode::BAD_REQUEST, "invalid match id"));
     }
-    if request.players.iter().any(|player| !state.player_tokens.values().any(|id| *id == player.id)) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "every match player must have a configured authentication token"));
+    if request
+        .players
+        .iter()
+        .any(|player| !state.player_tokens.values().any(|id| *id == player.id))
+    {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "every match player must have a configured authentication token",
+        ));
     }
     let session = GameSession::new(request.rules, request.players)
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid match configuration"))?;
@@ -90,10 +107,13 @@ async fn create_match(
         return Err(ApiError(StatusCode::CONFLICT, "match already exists"));
     }
     matches.insert(match_id.clone(), MatchAuthority::new(session));
-    Ok((StatusCode::CREATED, Json(MatchCreated {
-        match_id,
-        replay_format_version: nhodo_core::REPLAY_FORMAT_VERSION,
-    })))
+    Ok((
+        StatusCode::CREATED,
+        Json(MatchCreated {
+            match_id,
+            replay_format_version: nhodo_core::REPLAY_FORMAT_VERSION,
+        }),
+    ))
 }
 
 async fn submit_action(
@@ -104,15 +124,21 @@ async fn submit_action(
 ) -> Result<Json<nhodo_core::AuthoritativeUpdate>, ApiError> {
     let player = authenticated_player(&headers, &state)?;
     let mut matches = state.matches.write().await;
-    let authority = matches.get_mut(&match_id).ok_or(ApiError(StatusCode::NOT_FOUND, "match not found"))?;
+    let authority = matches
+        .get_mut(&match_id)
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "match not found"))?;
     let command = AuthoritativeCommand {
         sequence: submission.sequence,
         expected_stage: submission.expected_stage,
         actor: player,
         action: submission.action,
     };
-    let update = authority.apply(player, command)
-        .map_err(|_| ApiError(StatusCode::CONFLICT, "command rejected by authoritative game state"))?;
+    let update = authority.apply(player, command).map_err(|_| {
+        ApiError(
+            StatusCode::CONFLICT,
+            "command rejected by authoritative game state",
+        )
+    })?;
     Ok(Json(update))
 }
 
@@ -123,11 +149,22 @@ async fn get_replay(
 ) -> Result<Json<ReplayEnvelope>, ApiError> {
     let player = authenticated_player(&headers, &state)?;
     let matches = state.matches.read().await;
-    let authority = matches.get(&match_id).ok_or(ApiError(StatusCode::NOT_FOUND, "match not found"))?;
-    if !authority.session().players().iter().any(|member| member.id == player) {
-        return Err(ApiError(StatusCode::FORBIDDEN, "player is not a match member"));
+    let authority = matches
+        .get(&match_id)
+        .ok_or(ApiError(StatusCode::NOT_FOUND, "match not found"))?;
+    if !authority
+        .session()
+        .players()
+        .iter()
+        .any(|member| member.id == player)
+    {
+        return Err(ApiError(
+            StatusCode::FORBIDDEN,
+            "player is not a match member",
+        ));
     }
-    let replay = authority.export_replay()
+    let replay = authority
+        .export_replay()
         .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "could not export replay"))?;
     Ok(Json(replay))
 }
@@ -135,23 +172,32 @@ async fn get_replay(
 fn parse_player_tokens(raw: &str) -> Result<HashMap<String, PlayerId>, String> {
     let mut tokens = HashMap::new();
     for item in raw.split(',').filter(|item| !item.trim().is_empty()) {
-        let (player, token) = item.split_once('=').ok_or("expected PLAYER_ID=TOKEN entries")?;
+        let (player, token) = item
+            .split_once('=')
+            .ok_or("expected PLAYER_ID=TOKEN entries")?;
         let id = player.parse::<u32>().map_err(|_| "invalid player id")?;
         let token = token.trim();
-        if token.len() < 32 { return Err("player tokens must contain at least 32 characters".into()); }
-        if tokens.insert(token.to_owned(), PlayerId(id)).is_some() { return Err("duplicate player token".into()); }
+        if token.len() < 32 {
+            return Err("player tokens must contain at least 32 characters".into());
+        }
+        if tokens.insert(token.to_owned(), PlayerId(id)).is_some() {
+            return Err("duplicate player token".into());
+        }
     }
     Ok(tokens)
 }
 
 #[tokio::main]
 async fn main() {
-    let admin_token = env::var("NHODO_ADMIN_TOKEN")
-        .expect("NHODO_ADMIN_TOKEN must be configured");
-    assert!(admin_token.len() >= 32, "NHODO_ADMIN_TOKEN must contain at least 32 characters");
-    let player_tokens = parse_player_tokens(&env::var("NHODO_PLAYER_TOKENS")
-        .expect("NHODO_PLAYER_TOKENS must be configured"))
-        .expect("invalid NHODO_PLAYER_TOKENS");
+    let admin_token = env::var("NHODO_ADMIN_TOKEN").expect("NHODO_ADMIN_TOKEN must be configured");
+    assert!(
+        admin_token.len() >= 32,
+        "NHODO_ADMIN_TOKEN must contain at least 32 characters"
+    );
+    let player_tokens = parse_player_tokens(
+        &env::var("NHODO_PLAYER_TOKENS").expect("NHODO_PLAYER_TOKENS must be configured"),
+    )
+    .expect("invalid NHODO_PLAYER_TOKENS");
     let state = AppState {
         matches: Arc::new(RwLock::new(HashMap::new())),
         player_tokens: Arc::new(player_tokens),
@@ -168,6 +214,10 @@ async fn main() {
         .unwrap_or_else(|_| "127.0.0.1:8080".into())
         .parse()
         .expect("NHODO_BIND must be a valid socket address");
-    let listener = tokio::net::TcpListener::bind(address).await.expect("bind match server");
-    axum::serve(listener, app).await.expect("serve match server");
+    let listener = tokio::net::TcpListener::bind(address)
+        .await
+        .expect("bind match server");
+    axum::serve(listener, app)
+        .await
+        .expect("serve match server");
 }

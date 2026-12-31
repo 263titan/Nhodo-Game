@@ -3,7 +3,9 @@ import { applyRoundAction, createRound, type RoundState } from "./round-engine";
 
 function advanceToCatch(state: RoundState): RoundState {
   let next = state;
-  while (next.ticksUntilCatch > 0) next = applyRoundAction(next, "AdvanceAirborneTick");
+  while (next.ticksUntilCatch > 0) {
+    next = applyRoundAction(next, "AdvanceAirborneTick");
+  }
   return next;
 }
 

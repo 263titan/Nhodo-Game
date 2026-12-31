@@ -7,7 +7,7 @@ import {
   resolveCatch,
   sweepStone,
   tossStriker,
-} from "../src/game/engine";
+} from "../src/game/engine.ts";
 
 describe("Nhodo web game engine", () => {
   it("completes a successful turn and banks a pebble", () => {

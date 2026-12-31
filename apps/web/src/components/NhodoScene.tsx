@@ -57,7 +57,7 @@ function makePitRimGeometry(): THREE.TorusGeometry {
   const geometry = new THREE.TorusGeometry(1.42, 0.14, 12, 72);
   const vertices = geometry.attributes.position;
   for (let index = 0; index < vertices.count; index += 1) {
-    const angle = Math.atan2(vertices.getZ(index), vertices.getX(index));
+    const angle = Math.atan2(vertices.getY(index), vertices.getX(index));
     const radius = 1 + Math.sin(angle * 3 + 0.7) * 0.035 + Math.cos(angle * 7 - 0.4) * 0.018;
     vertices.setXYZ(
       index,

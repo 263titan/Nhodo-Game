@@ -439,9 +439,9 @@ impl GameSession {
             return Err(GameError::InvalidPebbleLedger);
         }
         if self.pebbles.iter().any(|pebble| {
-            pebble.banked_by.is_some_and(|owner| {
-                !self.players.iter().any(|player| player.id == owner)
-            })
+            pebble
+                .banked_by
+                .is_some_and(|owner| !self.players.iter().any(|player| player.id == owner))
         }) {
             return Err(GameError::InvalidPebbleLedger);
         }

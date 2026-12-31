@@ -48,7 +48,7 @@ impl GameAction { pub fn actor(&self) -> PlayerId { match self {
 pub enum GameError {
     InvalidProfile, InvalidPlayers, DuplicatePlayer, UnknownPlayer, WrongPlayer,
     WrongPhase, InvalidAirtime, EmptySweep, DuplicatePebble, PebbleNotInPlayArea,
-    InvalidPebbleLedger, ReplaySequenceMismatch,
+    InvalidPebbleLedger, ReplaySequenceMismatch, SequenceMismatch, StageMismatch, ActorMismatch,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +87,13 @@ impl GameSession {
     pub fn history(&self) -> &[ActionRecord] { &self.history }
     pub fn pebble_count(&self, group: PebbleGroup) -> usize { self.pebbles.iter().filter(|p| p.group == group).count() }
     pub fn banked_count_for(&self, player: PlayerId) -> usize { self.pebbles.iter().filter(|p| p.group == PebbleGroup::Banked && p.banked_by == Some(player)).count() }
+
+    pub fn apply_authoritative(&mut self, expected_sequence: u64, expected_stage: u32, actor: PlayerId, action: GameAction) -> Result<Vec<GameEvent>, GameError> {
+        if expected_sequence != self.history.len() as u64 { return Err(GameError::SequenceMismatch); }
+        if expected_stage != self.snapshot.stage { return Err(GameError::StageMismatch); }
+        if action.actor() != actor { return Err(GameError::ActorMismatch); }
+        self.apply(action)
+    }
 
     pub fn apply(&mut self, action: GameAction) -> Result<Vec<GameEvent>, GameError> {
         if self.snapshot.session_status == SessionStatus::Completed { return Err(GameError::WrongPhase); }

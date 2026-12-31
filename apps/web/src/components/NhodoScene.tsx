@@ -41,6 +41,35 @@ function makeStoneGeometry(seed: number, detail = 1): THREE.IcosahedronGeometry 
   return geometry;
 }
 
+function makePitFloorGeometry(): THREE.CircleGeometry {
+  const geometry = new THREE.CircleGeometry(1.42, 72);
+  const vertices = geometry.attributes.position;
+  for (let index = 1; index < vertices.count; index += 1) {
+    const angle = Math.atan2(vertices.getY(index), vertices.getX(index));
+    const radius = 1 + Math.sin(angle * 3 + 0.7) * 0.025 + Math.cos(angle * 7 - 0.4) * 0.014;
+    vertices.setXY(index, vertices.getX(index) * radius, vertices.getY(index) * radius);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function makePitRimGeometry(): THREE.TorusGeometry {
+  const geometry = new THREE.TorusGeometry(1.42, 0.14, 12, 72);
+  const vertices = geometry.attributes.position;
+  for (let index = 0; index < vertices.count; index += 1) {
+    const angle = Math.atan2(vertices.getZ(index), vertices.getX(index));
+    const radius = 1 + Math.sin(angle * 3 + 0.7) * 0.035 + Math.cos(angle * 7 - 0.4) * 0.018;
+    vertices.setXYZ(
+      index,
+      vertices.getX(index) * radius,
+      vertices.getY(index) * radius,
+      vertices.getZ(index) * radius,
+    );
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove }: {
   item: Vana; index: number; held: boolean; selected: boolean;
   interactive: boolean; onSelect: () => void; onHandMove: (event: ThreeEvent<PointerEvent>) => void;
@@ -171,6 +200,8 @@ function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: num
 function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, onExtract, onSelectBank, tutorialMode = false }: Props) {
   const gestureStart = useRef<number | null>(null);
   const handTarget = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
+  const pitFloor = useMemo(() => makePitFloorGeometry(), []);
+  const pitRim = useMemo(() => makePitRimGeometry(), []);
   const airborne = phase === "ExtractionAirborne" || phase === "SweepAirborne";
   const canExtract = phase === "ExtractionAirborne";
   const canBank = phase === "SweepAirborne";
@@ -217,11 +248,11 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
           <meshStandardMaterial color="#806044" roughness={1} />
         </mesh>
         <mesh position={[-0.12, 0.34, -0.04]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <circleGeometry args={[1.42, 64]} />
+          <primitive object={pitFloor} attach="geometry" />
           <meshStandardMaterial color="#35291f" roughness={1} />
         </mesh>
         <mesh position={[-0.12, 0.38, -0.04]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
-          <torusGeometry args={[1.44, 0.14, 16, 80]} />
+          <primitive object={pitRim} attach="geometry" />
           <meshStandardMaterial color="#b18b5f" roughness={0.9} />
         </mesh>
         <mesh position={[0, 0.43, 0]} rotation={[-Math.PI / 2, 0, 0]} onPointerDown={begin} onPointerMove={moveHand} onPointerUp={release}>

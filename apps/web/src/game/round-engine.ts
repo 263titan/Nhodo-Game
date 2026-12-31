@@ -30,7 +30,7 @@ export type RoundAction =
   | { TossAmai: { airtime_ticks: number } }
   | { Extract: { vana_ids: number[] } }
   | { ReturnAndBank: { banked_ids: number[] } }
-  | { AdvanceAirborneTick: null }
+  | "AdvanceAirborneTick"
   | { CatchAmai: { caught: boolean } };
 
 export function createRound(startingVana = 12, stageLimit: number | null = null): RoundState {
@@ -108,7 +108,7 @@ export function applyRoundAction(state: RoundState, action: RoundAction): RoundS
     }
     return { ...state, pendingBankIds: ids };
   }
-  if ("AdvanceAirborneTick" in action) {
+  if (action === "AdvanceAirborneTick") {
     if (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne") {
       throw new Error("Amai is not airborne.");
     }

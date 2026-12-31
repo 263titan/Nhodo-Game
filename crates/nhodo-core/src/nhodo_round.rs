@@ -342,6 +342,29 @@ mod tests {
         assert_eq!(game.snapshot().pit_count, 12);
     }
 
+
+    #[test]
+    fn clearing_a_stage_starts_the_next_target_and_preserves_bank() {
+        let mut game = NhodoRound::new(10, Some(2)).unwrap();
+        for _ in 0..10 {
+            let ids = game.vana().iter()
+                .filter(|item| item.location == VanaLocation::Pit)
+                .map(|item| item.id)
+                .collect();
+            extract(&mut game, ids);
+            let bank_id = game.vana().iter()
+                .find(|item| item.location == VanaLocation::Held)
+                .unwrap().id;
+            bank(&mut game, vec![bank_id]);
+        }
+        assert_eq!(game.snapshot().stage, 2);
+        assert_eq!(game.snapshot().bank_target, 2);
+        assert_eq!(game.snapshot().pit_count, 10);
+        assert_eq!(game.snapshot().banked_count, 10);
+        assert_eq!(game.vana().len(), 20);
+        assert!(game.verify_ledger().is_ok());
+    }
+
     #[test]
     fn stage_target_increases_after_pit_is_cleared() {
         let mut game = NhodoRound::new(10, Some(2)).unwrap();

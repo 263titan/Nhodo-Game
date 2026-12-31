@@ -7,7 +7,7 @@ pub mod rules;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 pub use game::{GameAction, GameError, GameEvent, GameSession, Player, PlayerId, Pebble, PebbleGroup, SessionStatus, TurnOutcome, TurnPhase, TurnSnapshot};
-pub use protocol::{AuthoritativeCommand, PlayerResult, ReplayEnvelope, ReplayError, SessionSummary, ENGINE_VERSION, REPLAY_FORMAT_VERSION};
+pub use protocol::{AuthoritativeCommand, AuthoritativeUpdate, MatchAuthority, PlayerResult, ReplayEnvelope, ReplayError, SessionSummary, ENGINE_VERSION, REPLAY_FORMAT_VERSION};
 pub use rules::{RemainingStonePolicy, RulesProfile};
 
 use core::ops::{Add, AddAssign, Mul, Sub};

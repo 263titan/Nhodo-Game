@@ -239,9 +239,12 @@ impl NhodoRound {
         let pit = self.vana.iter().filter(|v| v.location == VanaLocation::Pit).count() as u32;
         let held = self.vana.iter().filter(|v| v.location == VanaLocation::Held).count() as u32;
         let banked = self.vana.iter().filter(|v| v.location == VanaLocation::Banked).count() as u32;
-        if self.vana.len() != self.starting_vana as usize || pit != self.snapshot.pit_count
-            || held != self.snapshot.held_count || banked != self.snapshot.banked_count
-            || pit + held + banked != self.starting_vana {
+        let mut ids = self.vana.iter().map(|item| item.id).collect::<Vec<_>>();
+        ids.sort_unstable();
+        if pit != self.snapshot.pit_count || held != self.snapshot.held_count
+            || banked != self.snapshot.banked_count
+            || pit + held + banked != self.vana.len() as u32
+            || ids.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(RoundError::InvalidLedger);
         }
         Ok(())

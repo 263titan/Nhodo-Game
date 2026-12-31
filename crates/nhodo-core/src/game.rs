@@ -11,7 +11,7 @@ pub struct Player { pub id: PlayerId, pub display_name: String }
 pub enum PebbleGroup { PlayArea, Swept, Banked }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Pebble { pub id: u32, pub group: PebbleGroup }
+pub struct Pebble { pub id: u32, pub group: PebbleGroup, pub banked_by: Option<PlayerId> }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TurnPhase { AwaitingToss, StrikerAirborne, Sweeping, CatchWindow, Resolved }
@@ -72,7 +72,7 @@ impl GameSession {
         if players.is_empty() || players.iter().any(|p| p.display_name.trim().is_empty()) { return Err(GameError::InvalidPlayers); }
         for i in 0..players.len() { if players[..i].iter().any(|p| p.id == players[i].id) { return Err(GameError::DuplicatePlayer); } }
         let active_player = players[0].id;
-        let pebbles = (0..profile.starting_stones).map(|id| Pebble { id, group: PebbleGroup::PlayArea }).collect();
+        let pebbles = (0..profile.starting_stones).map(|id| Pebble { id, group: PebbleGroup::PlayArea, banked_by: None }).collect();
         Ok(Self { profile, players, player_index: 0, pebbles, snapshot: TurnSnapshot {
             phase: TurnPhase::AwaitingToss, stage: 1, active_player, swept_this_turn: 0,
             ticks_until_catch_window: 0, last_outcome: None, session_status: SessionStatus::InProgress,
@@ -84,7 +84,7 @@ impl GameSession {
     pub fn snapshot(&self) -> &TurnSnapshot { &self.snapshot }
     pub fn pebbles(&self) -> &[Pebble] { &self.pebbles }
     pub fn history(&self) -> &[ActionRecord] { &self.history }
-    pub fn pebble_count(&self, group: PebbleGroup) -> usize { self.pebbles.iter().filter(|p| p.group == group).count() }
+    pub fn pebble_count(&self, group: PebbleGroup) -> usize { self.pebbles.iter().filter(|p| p.group == group).count() }\n    pub fn banked_count_for(&self, player: PlayerId) -> usize { self.pebbles.iter().filter(|p| p.group == PebbleGroup::Banked && p.banked_by == Some(player)).count() }
 
     pub fn apply(&mut self, action: GameAction) -> Result<Vec<GameEvent>, GameError> {
         if self.snapshot.session_status == SessionStatus::Completed { return Err(GameError::WrongPhase); }
@@ -101,7 +101,7 @@ impl GameSession {
             (GameAction::BeginSweep { .. }, TurnPhase::StrikerAirborne) => {
                 self.snapshot.phase = TurnPhase::Sweeping; Vec::new()
             }
-            (GameAction::AdvanceAirborneTick { .. }, TurnPhase::StrikerAirborne) => {
+            (GameAction::AdvanceAirborneTick { .. }, TurnPhase::StrikerAirborne | TurnPhase::Sweeping) => {
                 self.snapshot.ticks_until_catch_window = self.snapshot.ticks_until_catch_window.saturating_sub(1);
                 if self.snapshot.ticks_until_catch_window == 0 { self.snapshot.phase = TurnPhase::CatchWindow; vec![GameEvent::CatchWindowOpened] } else { Vec::new() }
             }
@@ -129,13 +129,13 @@ impl GameSession {
         self.snapshot.phase = TurnPhase::Resolved;
         if outcome != TurnOutcome::Success {
             // A failed attempt returns swept stones to the play area; no score is awarded.
-            for pebble in &mut self.pebbles { if pebble.group == PebbleGroup::Swept { pebble.group = PebbleGroup::PlayArea; } }
+            for pebble in &mut self.pebbles { if pebble.group == PebbleGroup::Swept { pebble.group = PebbleGroup::PlayArea; pebble.banked_by = None; } }
             self.snapshot.swept_this_turn = 0;
             let mut events = vec![GameEvent::FoulCommitted { player: self.snapshot.active_player, outcome }];
             self.advance_player(&mut events);
             return events;
         }
-        for pebble in &mut self.pebbles { if pebble.group == PebbleGroup::Swept { pebble.group = PebbleGroup::Banked; } }
+        for pebble in &mut self.pebbles { if pebble.group == PebbleGroup::Swept { pebble.group = PebbleGroup::Banked; pebble.banked_by = Some(self.snapshot.active_player); } }
         let player = self.snapshot.active_player;
         let completed_stage = self.snapshot.stage;
         let mut events = vec![GameEvent::TurnSucceeded { player, stage: completed_stage }];
@@ -186,7 +186,7 @@ impl GameSession {
             Ok(r.action.clone())
         }).collect::<Result<_, _>>()?;
         let replayed = Self::replay(self.profile.clone(), self.players.clone(), &actions)?;
-        if replayed.snapshot != self.snapshot || replayed.pebbles != self.pebbles { return Err(GameError::ReplaySequenceMismatch); }
+        if replayed.snapshot != self.snapshot || replayed.pebbles != self.pebbles || replayed.history != self.history { return Err(GameError::ReplaySequenceMismatch); }\n        if self.pebbles.iter().any(|p| (p.group == PebbleGroup::Banked) != p.banked_by.is_some()) { return Err(GameError::InvalidPebbleLedger); }
         Ok(())
     }
 }
@@ -207,7 +207,7 @@ mod tests {
         g.apply(GameAction::CatchStriker { actor: PlayerId(7), caught: true }).unwrap();
         assert_eq!(g.snapshot().stage, 2);
         assert_eq!(g.snapshot().active_player, PlayerId(9));
-        assert_eq!(g.pebble_count(PebbleGroup::Banked), 1);
+        assert_eq!(g.pebble_count(PebbleGroup::Banked), 1);\n        assert_eq!(g.banked_count_for(PlayerId(7)), 1);
         assert_eq!(g.snapshot().phase, TurnPhase::AwaitingToss);
     }
     #[test] fn wrong_player_cannot_mutate_session() {

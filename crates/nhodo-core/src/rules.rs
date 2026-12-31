@@ -1,6 +1,8 @@
 //! Configurable cultural rules profiles. Profiles are explicit data, not universal claims.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RemainingStonePolicy {
     /// The number left in the play area must match exactly.
     Exact(u32),
@@ -10,7 +12,7 @@ pub enum RemainingStonePolicy {
     Unrestricted,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RulesProfile {
     pub id: String,
     pub display_name: String,
@@ -47,7 +49,7 @@ impl RulesProfile {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProfileError {
     EmptyId,
     EmptyName,

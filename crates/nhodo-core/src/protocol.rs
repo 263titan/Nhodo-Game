@@ -112,6 +112,7 @@ impl ReplayEnvelope {
         let replay: Self = serde_json::from_str(json).map_err(|_| ReplayError::InvalidPayload)?;
         if replay.format_version != REPLAY_FORMAT_VERSION { return Err(ReplayError::UnsupportedFormat(replay.format_version)); }
         if replay.actions.len() > MAX_REPLAY_ACTIONS { return Err(ReplayError::TooManyActions); }
+        if replay.engine_version.trim().is_empty() || replay.engine_version.len() > 64 { return Err(ReplayError::InvalidPayload); }
         replay.rules.validate().map_err(|_| ReplayError::InvalidPayload)?;
         Ok(replay)
     }
@@ -199,6 +200,12 @@ mod tests {
         let decoded = ReplayEnvelope::decode_json(&encoded).unwrap();
         assert_eq!(decoded, replay);
         assert_eq!(decoded.verify_and_replay().unwrap().snapshot().stage, 2);
+    }
+
+    #[test]
+    fn rejects_replay_payload_over_byte_limit() {
+        let oversized = " ".repeat(MAX_REPLAY_BYTES + 1);
+        assert_eq!(ReplayEnvelope::decode_json(&oversized), Err(ReplayError::InvalidPayload));
     }
 
     #[test]

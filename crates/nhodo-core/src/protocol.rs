@@ -9,6 +9,8 @@ pub const REPLAY_FORMAT_VERSION: u32 = 1;
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// A hard limit prevents untrusted replay payloads from exhausting memory or CPU.
 pub const MAX_REPLAY_ACTIONS: usize = 1_000_000;
+/// Maximum accepted UTF-8 replay payload size (16 MiB).
+pub const MAX_REPLAY_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuthoritativeCommand {
@@ -52,10 +54,14 @@ impl ReplayEnvelope {
 
     pub fn encode_json(&self) -> Result<String, ReplayError> {
         if self.format_version != REPLAY_FORMAT_VERSION { return Err(ReplayError::UnsupportedFormat(self.format_version)); }
-        serde_json::to_string(self).map_err(|_| ReplayError::InvalidPayload)
+        if self.actions.len() > MAX_REPLAY_ACTIONS { return Err(ReplayError::TooManyActions); }
+        let encoded = serde_json::to_string(self).map_err(|_| ReplayError::InvalidPayload)?;
+        if encoded.len() > MAX_REPLAY_BYTES { return Err(ReplayError::InvalidPayload); }
+        Ok(encoded)
     }
 
     pub fn decode_json(json: &str) -> Result<Self, ReplayError> {
+        if json.len() > MAX_REPLAY_BYTES { return Err(ReplayError::InvalidPayload); }
         let replay: Self = serde_json::from_str(json).map_err(|_| ReplayError::InvalidPayload)?;
         if replay.format_version != REPLAY_FORMAT_VERSION { return Err(ReplayError::UnsupportedFormat(replay.format_version)); }
         if replay.actions.len() > MAX_REPLAY_ACTIONS { return Err(ReplayError::TooManyActions); }

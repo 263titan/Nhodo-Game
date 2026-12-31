@@ -24,6 +24,16 @@ cargo run -p nhodo-match-server
 
 Create a match with an admin-authenticated JSON request containing `match_id`, a complete `rules` profile and the `players` array. Submit actions with the matching player's bearer token. The action JSON uses the `GameAction` serde representation from the engine. The action actor must match the player identity resolved from the token.
 
+## Automated verification
+
+Run the server's HTTP integration suite with:
+
+```sh
+cargo test -p nhodo-match-server
+```
+
+The suite exercises public health access, admin-only match creation, duplicate match rejection, bearer-token player identity binding (including actor-spoof rejection), and replay access control for match members versus outsiders. These tests run as part of the workspace Rust quality workflow.
+
 ## Current operational boundary
 
 This is an initial single-process service, not a production multiplayer deployment. Match state is held in memory and is lost on restart. Authentication tokens are configured as environment variables and are not a substitute for a proper identity provider. Before public deployment, add TLS termination, managed identity, token rotation, persistent transactional match storage, reconnect/resume, rate limiting, abuse monitoring, structured logs, health/readiness separation, backups and horizontal coordination. Do not expose this service directly to the public internet in its current form.

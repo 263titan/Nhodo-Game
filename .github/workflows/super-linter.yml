@@ -31,15 +31,39 @@ jobs:
           DEFAULT_BRANCH: main
           VALIDATE_ALL_CODEBASE: true
           VALIDATE_GITHUB_ACTIONS: true
+          VALIDATE_GITHUB_ACTIONS_ZIZMOR: true
           VALIDATE_YAML: true
+          VALIDATE_YAML_PRETTIER: true
           VALIDATE_MARKDOWN: true
+          VALIDATE_MARKDOWN_PRETTIER: true
           VALIDATE_HTML: true
+          VALIDATE_HTML_PRETTIER: true
           VALIDATE_JSON: true
+          VALIDATE_JSONC: true
+          VALIDATE_JSONC_PRETTIER: true
           VALIDATE_BASH: true
-          VALIDATE_DOCKERFILE: true
-          VALIDATE_TERRAFORM: true
+          VALIDATE_SHELL_SHFMT: true
+          VALIDATE_DOCKERFILE_HADOLINT: true
+          VALIDATE_TERRAFORM_FMT: true
+          VALIDATE_TERRAFORM_TFLINT: true
+          VALIDATE_CHECKOV: true
+          VALIDATE_TRIVY: true
+          VALIDATE_GITLEAKS: true
+          VALIDATE_GIT_COMMITLINT: true
+          ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
+          VALIDATE_JSCPD: true
+          VALIDATE_SPELL_CODESPELL: true
           VALIDATE_PYTHON: true
+          VALIDATE_PYTHON_PYLINT: true
+          VALIDATE_PYTHON_FLAKE8: true
+          VALIDATE_PYTHON_ISORT: true
+          VALIDATE_PYTHON_RUFF: true
+          VALIDATE_PYTHON_BLACK: true
           VALIDATE_JAVASCRIPT_ES: true
+          VALIDATE_JAVASCRIPT_PRETTIER: true
           VALIDATE_TYPESCRIPT_ES: true
+          VALIDATE_TYPESCRIPT_PRETTIER: true
+          VALIDATE_BIOME_FORMAT: true
+          VALIDATE_BIOME_LINT: true
           VALIDATE_CSS: true
-          VALIDATE_NATURAL_LANGUAGE: true
+          VALIDATE_CSS_PRETTIER: true

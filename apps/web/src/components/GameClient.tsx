@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+
+const NhodoScene = dynamic(() => import("@/components/NhodoScene").then((module) => module.NhodoScene), { ssr: false, loading: () => <div className="scene-loading">Preparing the playing ground…</div> });
 import {
   applyRoundAction,
   createRound,
@@ -191,34 +194,26 @@ export function GameClient() {
             <div className="stage-mark"><span>STAGE</span><strong>{String(state.stage).padStart(2, "0")}</strong></div>
           </div>
 
-          <section className={`earth-board ${airborne ? "is-active" : ""}`} aria-label="Nhodo playing ground">
-            <div className="board-grain" />
+          <section className="earth-board scene-board" aria-label="Nhodo playing ground">
+            <NhodoScene
+              phase={state.phase}
+              vana={state.vana}
+              selectedBankIds={selectedBankIds}
+              onToss={(airtimeTicks) => dispatch({ TossAmai: { airtime_ticks: airtimeTicks } })}
+              onExtract={(id) => dispatch({ Extract: { vana_ids: [id] } })}
+              onSelectBank={toggleBank}
+            />
             <div className="board-topline"><span>VANA · THE SMALL STONES</span><span>{pitVana.length} IN THE PIT</span></div>
-            <div className="pit-rim">
-              <div className="pit-inner">
-                {pitVana.map((item, index) => (
-                  <button
-                    className={`vana-stone stone-${index % 6} ${canExtract ? "scoopable" : ""}`}
-                    key={item.id}
-                    type="button"
-                    aria-label={`Scoop vana ${item.id + 1}`}
-                    disabled={!canExtract}
-                    onClick={() => dispatch({ Extract: { vana_ids: [item.id] } })}
-                  />
-                ))}
-                {pitVana.length === 0 && <span className="pit-empty">PIT CLEARED</span>}
-              </div>
-            </div>
-            <div className={`amai-flight ${airborne ? "flying" : ""}`} aria-hidden="true">
-              <span className="amai-stone" />
-              <span className="flight-shadow" />
-            </div>
-            <div className="hand-rest" aria-hidden="true"><span /></div>
-            <div className="board-bottomline">
-              <span>AMAI · THE TOSSING STONE</span>
-              <span>{airborne ? `CATCH IN ${state.ticksUntilCatch}` : "ONE HAND · TWO TOSSES"}</span>
-            </div>
+            <div className="board-bottomline"><span>AMAI · THE TOSSING STONE</span><span>{airborne ? `CATCH IN ${state.ticksUntilCatch}` : "ONE HAND · TWO TOSSES"}</span></div>
           </section>
+          <details className="tutorial-card">
+            <summary>Learn the two-toss rhythm</summary>
+            <ol>
+              <li><strong>Scoop out:</strong> toss amai, gather vana from the pit, then catch with the same hand.</li>
+              <li><strong>Sweep in:</strong> toss again, return the other vana and leave exactly the stage target banked.</li>
+              <li><strong>Keep the rhythm:</strong> clear the pit to move to the next stage.</li>
+            </ol>
+          </details>
 
           <div className="stone-zones">
             <section className="stone-zone held-zone">

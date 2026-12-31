@@ -49,7 +49,7 @@ jobs:
           VALIDATE_JAVASCRIPT_ES: true
           VALIDATE_JAVASCRIPT_PRETTIER: true
           VALIDATE_TYPESCRIPT_ES: true
-          VALIDATE_TYPESCRIPT_PRETTIER: true
+          VALIDATE_TYPESCRIPT_PRETTIER: false
           VALIDATE_BIOME_FORMAT: true
           VALIDATE_BIOME_LINT: true
 

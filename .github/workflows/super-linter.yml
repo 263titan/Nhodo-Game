@@ -84,4 +84,6 @@ jobs:
           VALIDATE_GIT_COMMITLINT: true
           ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           VALIDATE_SPELL_CODESPELL: true
-          VALIDATE_JSCPD: false
+
+      - name: Check duplicated code
+        run: npx --yes jscpd@4 --threshold 2.5 --min-lines 15 --min-tokens 60 .

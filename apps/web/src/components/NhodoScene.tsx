@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef } from "react";
+import type { MutableRefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, RoundedBox } from "@react-three/drei";
@@ -52,7 +53,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect }: {
   );
 }
 
-function MovingHand({ target }: { target: React.MutableRefObject<THREE.Vector3> }) {
+function MovingHand({ target }: { target: MutableRefObject<THREE.Vector3> }) {
   const hand = useRef<THREE.Group>(null);
   const previous = useRef(new THREE.Vector3(1.05, 0.55, 1.48));
   useFrame((_, delta) => {

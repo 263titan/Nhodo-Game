@@ -1,6 +1,11 @@
 //! Portable domain and simulation foundations for Nhodo.
 //! Rendering, browser APIs and UI concerns deliberately live outside this crate.
 
+pub mod game;
+pub mod rules;
+pub use game::{GameAction, GameError, GameEvent, GameSession, TurnOutcome, TurnPhase, TurnSnapshot};
+pub use rules::{RemainingStonePolicy, RulesProfile};
+
 use core::ops::{Add, AddAssign, Mul, Sub};
 
 /// Two-dimensional vector in game-world units.

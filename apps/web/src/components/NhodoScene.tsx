@@ -113,6 +113,7 @@ function Pebble({ item, index, held, selected, interactive, onSelect, onHandMove
   });
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Three.js meshes are interactive game pieces.
     <mesh
       ref={mesh}
       scale={[scale * 0.31, scale * 0.22, scale * 0.27]}
@@ -163,7 +164,7 @@ function MovingHand({ target, phase, tutorialMode }: { target: MutableRefObject<
         <meshStandardMaterial color="#9b6549" roughness={0.78} />
       </mesh>
       {[-0.18, -0.06, 0.06, 0.18].map((x, i) => (
-        <mesh key={i} position={[x, 0.025, -0.19]} rotation={[0.32, 0, x * 0.4]} castShadow>
+        <mesh key={x} position={[x, 0.025, -0.19]} rotation={[0.32, 0, x * 0.4]} castShadow>
           <capsuleGeometry args={[0.045, 0.2, 4, 8]} />
           <meshStandardMaterial color="#c18a68" roughness={0.76} />
         </mesh>
@@ -213,7 +214,6 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
   const airborne = phase === "ExtractionAirborne" || phase === "SweepAirborne";
   const canExtract = phase === "ExtractionAirborne";
   const canBank = phase === "SweepAirborne";
-  const pit = vana.filter((item) => item.location === "Pit");
   const held = vana.filter((item) => item.location === "Held");
   const tossPhase = phase === "AwaitingExtractionToss" || phase === "AwaitingSweepToss";
   const begin = (event: ThreeEvent<PointerEvent>) => {
@@ -281,7 +281,7 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
 
 export function NhodoScene(props: Props) {
   return (
-    <div className="nhodo-scene" data-testid="nhodo-scene" aria-label="Interactive three-dimensional Nhodo playing surface">
+    <div className="nhodo-scene" data-testid="nhodo-scene" role="group" aria-label="Interactive three-dimensional Nhodo playing surface">
       <Canvas camera={{ position: [0, 5.2, 6.4], fov: 42 }} dpr={[1, 1.7]} shadows>
         <PlayingSurface {...props} />
       </Canvas>

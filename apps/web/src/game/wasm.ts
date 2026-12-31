@@ -5,6 +5,13 @@ export interface PhysicsStone {
   active: boolean;
 }
 
+export type WasmNhodoRoundHandle = {
+  snapshot_json(): string;
+  vana_json(): string;
+  apply_action_json(actionJson: string): string;
+  history_len(): number;
+};
+
 export type WasmSessionHandle = {
   snapshot_json(): string;
   players_json(): string;
@@ -20,6 +27,7 @@ export type WasmSessionHandle = {
 type WasmModule = {
   default: (input?: unknown) => Promise<unknown>;
   WasmSession: new (configJson: string) => WasmSessionHandle;
+  WasmNhodoRound: new (configJson: string) => WasmNhodoRoundHandle;
   nhodo_abi_version(): number;
   nhodo_replay_format_version(): number;
 };

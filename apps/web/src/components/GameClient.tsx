@@ -223,6 +223,22 @@ export function GameClient() {
           </details>
 
           <div className="stone-zones">
+            <section className="stone-zone pit-zone">
+              <div className="zone-heading"><span>00 / IN THE PIT</span><strong>{pitVana.length}</strong></div>
+              <div className="loose-stones">
+                {pitVana.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`vana-stone stone-${index % 6} ${canExtract ? "selectable" : ""}`}
+                    disabled={!canExtract}
+                    aria-label={`Scoop vana ${item.id + 1}`}
+                    onClick={() => dispatch({ Extract: { vana_ids: [item.id] } })}
+                  />
+                ))}
+                {!pitVana.length && <span className="zone-empty">The pit is clear.</span>}
+              </div>
+            </section>
             <section className="stone-zone held-zone">
               <div className="zone-heading"><span>01 / IN HAND</span><strong>{heldVana.length}</strong></div>
               <div className="loose-stones">

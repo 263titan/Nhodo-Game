@@ -7,7 +7,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import type { RoundPhase, Vana } from "@/game/round-engine";
-import { airtimeTicksFromDrag } from "@/game/toss-physics";
+import { airtimeTicksFromDrag, amaiFlightDurationSeconds, sampleAmaiFlight } from "@/game/toss-physics";
 
 type Props = {
   phase: RoundPhase;
@@ -88,23 +88,29 @@ function Amai({ airborne, airtimeTicks }: { airborne: boolean; airtimeTicks: num
   const flightStart = useRef<number | null>(null);
   useFrame(({ clock }) => {
     if (!stone.current) return;
-    const t = clock.elapsedTime;
+    const now = clock.elapsedTime;
     if (!airborne) {
       flightStart.current = null;
       stone.current.position.set(0.86, 0.29, 0.4);
+      stone.current.scale.set(1, 0.92, 1.05);
       return;
     }
-    if (flightStart.current === null) flightStart.current = t;
-    const duration = Math.max(0.42, airtimeTicks * 0.42);
-    const progress = Math.min(1, (t - flightStart.current) / duration);
-    stone.current.position.y = 0.29 + Math.sin(progress * Math.PI) * 1.9;
-    stone.current.position.x = 0.86 + Math.sin(progress * Math.PI) * 0.2;
-    stone.current.rotation.set(t * 0.55, t * 0.8, t * 0.38);
+    if (flightStart.current === null) flightStart.current = now;
+    const elapsed = now - flightStart.current;
+    const flight = sampleAmaiFlight(airtimeTicks, Math.min(elapsed, amaiFlightDurationSeconds(airtimeTicks)));
+    stone.current.position.set(0.86 + flight.x, 0.29 + flight.y, 0.4);
+    stone.current.rotation.set(
+      now * (0.55 + flight.landingWeight * 0.3),
+      now * (0.8 + flight.landingWeight * 0.45),
+      now * (0.38 + flight.landingWeight * 0.2),
+    );
+    const squash = 1 - flight.landingWeight * 0.12;
+    stone.current.scale.set(squash, 0.92 + flight.landingWeight * 0.08, squash);
   });
   return (
-    <mesh ref={stone} position={[0.86, 0.29, 0.4]} castShadow>
+    <mesh ref={stone} position={[0.86, 0.29, 0.4]} scale={[1, 0.92, 1.05]} castShadow>
       <dodecahedronGeometry args={[0.3, 2]} />
-      <meshStandardMaterial color="#d5ae72" roughness={0.68} metalness={0.04} />
+      <meshStandardMaterial color="#d5ae72" roughness={0.82} metalness={0} />
     </mesh>
   );
 }

@@ -296,13 +296,13 @@ function PlayingSurface({ phase, airtimeTicks, vana, selectedBankIds, onToss, on
 
 export function NhodoScene(props: Props) {
   return (
-    <div className="nhodo-scene" data-testid="nhodo-scene" role="group" aria-label="Interactive three-dimensional Nhodo playing surface">
+    <section className="nhodo-scene" data-testid="nhodo-scene" aria-label="Interactive three-dimensional Nhodo playing surface">
       <Canvas camera={{ position: [0, 5.2, 6.4], fov: 42 }} dpr={[1, 1.7]} shadows>
         <PlayingSurface {...props} />
       </Canvas>
       <div className="scene-hint" aria-hidden="true">
         {props.phase.startsWith("Awaiting") ? "PRESS & LIFT TO TOSS" : props.phase.endsWith("Airborne") ? "MOVE · SCOOP · CATCH" : "KEEP YOUR EYE ON AMAI"}
       </div>
-    </div>
+    </section>
   );
 }

@@ -149,11 +149,12 @@ export function GameClient() {
     return () => window.clearInterval(timer);
   }, [tutorialOpen]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reschedule the airborne tick when the remaining tick count changes
   useEffect(() => {
     if (tutorialOpen || (state.phase !== "ExtractionAirborne" && state.phase !== "SweepAirborne")) return;
     const timer = window.setTimeout(() => dispatch("AdvanceAirborneTick"), 420);
     return () => window.clearTimeout(timer);
-  }, [state.phase, dispatch, tutorialOpen]);
+  }, [state.phase, state.ticksUntilCatch, dispatch, tutorialOpen]);
 
   useEffect(() => {
     if (tutorialOpen || (state.phase !== "ExtractionCatch" && state.phase !== "SweepCatch")) return;
